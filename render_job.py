@@ -61,6 +61,13 @@ def main():
         if b:  # Make sends free text base64-encoded so quotes/newlines survive the JSON payload
             return base64.b64decode(b).decode("utf-8")
         return cfg.get(k.lower()) or os.environ.get(k, "")
+    if cfg.get("long_job"):   # weekly JINNY SPECIAL: chapters job file committed to the repo by Make
+        job = json.load(open(os.path.join(HERE, cfg["long_job"])))
+        job["video_id"] = cfg.get("video_id") or job.get("video_id")
+        json.dump(job, open("long_job.json", "w"))
+        import render_long
+        render_long.main("long_job.json")
+        return
     vid, topic, script, story = g("VIDEO_ID") or "video", g("TOPIC"), g("SCRIPT"), g("STORY")
     voice = gdrive_download(g("VOICE_ID"), "voice.mp3")
     music = gdrive_download(g("MUSIC_ID"), "music.mp3")
