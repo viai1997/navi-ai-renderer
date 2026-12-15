@@ -5,7 +5,7 @@ Inputs (env vars or a JSON file given as argv[1]):
   VOICE_ID, MUSIC_ID (Google Drive file ids, shared 'anyone with link')
 Writes out.mp4 and job_result.json in the working directory.
 """
-import json, os, re, subprocess, sys, urllib.request
+import base64, json, os, re, subprocess, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -56,7 +56,11 @@ def main():
     cfg = {}
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
         cfg = json.load(open(sys.argv[1]))
-    g = lambda k: cfg.get(k.lower()) or os.environ.get(k, "")
+    def g(k):
+        b = cfg.get(k.lower() + "_b64")
+        if b:  # Make sends free text base64-encoded so quotes/newlines survive the JSON payload
+            return base64.b64decode(b).decode("utf-8")
+        return cfg.get(k.lower()) or os.environ.get(k, "")
     vid, topic, script, story = g("VIDEO_ID") or "video", g("TOPIC"), g("SCRIPT"), g("STORY")
     voice = gdrive_download(g("VOICE_ID"), "voice.mp3")
     music = gdrive_download(g("MUSIC_ID"), "music.mp3")
