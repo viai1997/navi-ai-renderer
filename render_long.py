@@ -41,6 +41,15 @@ def title_card(path, kicker, title, seconds=2.6, seed=0):
     bg = Image.fromarray(np.repeat((top + (bot - top) * y).astype(np.uint8), VW, 1), "RGB").convert("RGBA")
     stars = [(rnd.uniform(0, VW), rnd.uniform(0, VH), rnd.uniform(3, 9), rnd.uniform(0, 6)) for _ in range(70)]
     fk, ft = nfont(56, 900), nfont(104 if len(title) < 22 else 80, 900)
+    lines = [title]
+    if ft.getlength(title) > 1500:   # long titles: two balanced lines
+        w = title.split(); best = None
+        for k in range(1, len(w)):
+            a, b = " ".join(w[:k]), " ".join(w[k:])
+            m = max(ft.getlength(a), ft.getlength(b))
+            if best is None or m < best[0]: best = (m, [a, b])
+        if best: lines = best[1]
+    ch = 370 + 95 * (len(lines) - 1)
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{VW}x{VH}",
                            "-r", str(FPS), "-i", "-"] + X264 + [path + ".v.mp4"], stdin=subprocess.PIPE)
     for i in range(n):
@@ -63,13 +72,15 @@ def title_card(path, kicker, title, seconds=2.6, seed=0):
         p = back_out(min(1.0, max(0.0, (t - 0.25) / 0.45)), 2.0)
         if p > 0.02:
             card = Image.new("RGBA", (VW, VH), (0, 0, 0, 0)); dc = ImageDraw.Draw(card)
-            tw = max(ft.getlength(title), fk.getlength(kicker)) + 160
+            tw = min(VW - 80, max(max(ft.getlength(l) for l in lines), fk.getlength(kicker)) + 160)
             x0, x1 = VW / 2 - tw / 2, VW / 2 + tw / 2
-            dc.rounded_rectangle([x0, 330, x1, 700], radius=70, fill=NAVY + (255,))
-            dc.rounded_rectangle([x0 + 10, 340, x1 - 10, 690], radius=62, fill=(255, 255, 255, 255))
-            dc.text((VW / 2, 430), kicker, font=fk, fill=(255, 150, 50), anchor="mm")
-            dc.text((VW / 2, 570), title, font=ft, fill=NAVY, anchor="mm")
-            sparkle4(dc, x0 + 60, 430, 22, YEL + (255,)); sparkle4(dc, x1 - 60, 430, 22, YEL + (255,))
+            y0 = VH / 2 - ch / 2
+            dc.rounded_rectangle([x0, y0, x1, y0 + ch], radius=70, fill=NAVY + (255,))
+            dc.rounded_rectangle([x0 + 10, y0 + 10, x1 - 10, y0 + ch - 10], radius=62, fill=(255, 255, 255, 255))
+            dc.text((VW / 2, y0 + 100), kicker, font=fk, fill=(255, 150, 50), anchor="mm")
+            for k, l in enumerate(lines):
+                dc.text((VW / 2, y0 + 240 + 95 * k), l, font=ft, fill=NAVY, anchor="mm")
+            sparkle4(dc, x0 + 60, y0 + 100, 22, YEL + (255,)); sparkle4(dc, x1 - 60, y0 + 100, 22, YEL + (255,))
             A.paste_center(fr, card, VW / 2, VH / 2, p)
         if t > seconds - 0.35:   # quick fade to white flash -> next scene
             w = (t - (seconds - 0.35)) / 0.35
@@ -123,7 +134,7 @@ def main(job_path):
     chs = job["chapters"]
     music = gdrive_download(job.get("music_id"), "music.mp3") if job.get("music_id") else None
     vparts, aparts, report = [], [], []
-    title_card("card0.mp4", "JINNY SPECIAL", topic[:34] or "Big Adventure", seconds=3.2, seed=0)
+    title_card("card0.mp4", "JINNY SPECIAL", topic[:70] or "Big Adventure", seconds=3.2, seed=0)
     for p in to_parts("card0.mp4", "p00"):
         (vparts if p.endswith(".mp4") else aparts).append(p)
     with mp.get_context("fork").Pool(max(1, min(len(chs), os.cpu_count() or 2))) as pool:
