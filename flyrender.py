@@ -168,10 +168,10 @@ def main(spec_path, out_path):
         jp = jetpack_layer(tt, thrust, JW, JH, HX, HY)
         comp = Image.new("RGBA", (JW, JH), (0, 0, 0, 0))
         comp.alpha_composite(jp); comp.alpha_composite(jl)
-        if abs(bank) > 0.5:
-            comp = comp.rotate(bank, resample=Image.BICUBIC, center=(HX, HY + 120))
         hover = math.sin(tt * 2.6) * 10 * scale
         cs = comp.resize((max(1, int(JW * scale)), max(1, int(JH * scale))), Image.BILINEAR)
+        if abs(bank) > 0.5:   # rotate after scaling: same picture, far fewer pixels
+            cs = cs.rotate(bank, resample=Image.BICUBIC, center=(HX * scale, (HY + 120) * scale))
         # sparkle trail
         trail.append((sx, sy + (178 + 60) * scale + hover, tt, scale))
         trail = [q for q in trail if tt - q[2] < 0.6]
