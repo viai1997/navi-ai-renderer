@@ -86,8 +86,8 @@ def bubble(name, scale=1.0):
 def draw_progress_star(frame, frac, tt):
     A.draw_progress(frame, frac)
     d = ImageDraw.Draw(frame)
-    x = 130 + 820 * max(0.0, min(1.0, frac))
-    y = 1752
+    x = A.PROG_X[0] + (A.PROG_X[1] - A.PROG_X[0]) * max(0.0, min(1.0, frac))
+    y = A.PROG_Y
     d.ellipse([x - 22, y - 22, x + 22, y + 22], fill=NAVY + (255,))
     rot = tt * 2.0
     pts = []
@@ -100,25 +100,25 @@ def draw_progress_star(frame, frac, tt):
 
 def draw_caption_glow(frame, text, ct, words_t):
     """Sentence caption with the currently spoken word glowing yellow-orange."""
-    f = nfont(62, 800)
+    f = nfont(A.CAP_F, 800)
     words = text.split()
     lines, cur = [], []
     for w in words:
         test = " ".join(cur + [w])
-        if f.getlength(test) <= 860:
+        if f.getlength(test) <= A.CAP_W:
             cur.append(w)
         else:
             lines.append(cur); cur = [w]
     if cur:
         lines.append(cur)
-    lines = lines[:3]
+    lines = lines[:A.CAP_LINES]
     base = YEL if INTERACTIVE.search(text.strip()) else (255, 255, 255)
     a = ease(ct / 0.16)
     d = ImageDraw.Draw(frame)
-    cy = 1598 + (1 - a) * 16
+    cy = A.CAP_Y + (1 - a) * 16
     wi = 0
     for i, ln in enumerate(lines):
-        y = cy + (i - (len(lines) - 1) / 2) * 78
+        y = cy + (i - (len(lines) - 1) / 2) * A.CAP_LH
         lw = f.getlength(" ".join(ln))
         x = VW / 2 - lw / 2
         for w in ln:
