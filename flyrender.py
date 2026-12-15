@@ -34,7 +34,8 @@ def main(spec_path, out_path):
         rms, vdur = audio_env(voice)
     else:
         rms, vdur = None, float(spec.get("seconds", 50))
-    lead, outro = 0.5, 2.2
+    lead, outro = spec.get("lead", 0.5), spec.get("outro_len", 2.2)
+    chapter_end = spec.get("chapter_end", False)   # long video: quiet hand-off to the next chapter
     total = lead + vdur + outro
     nframes = int(total * FPS)
 
@@ -77,7 +78,7 @@ def main(spec_path, out_path):
 
     world = World()
     jin = VJinny()
-    header = A.build_header(); panel = A.build_panel()
+    header = A.build_header(spec.get("header", "ASK JINNY")); panel = A.build_panel()
     conf = Confetti()
     rnd = random.Random(2)
     blinks, t = [], 0.8
@@ -113,6 +114,7 @@ def main(spec_path, out_path):
         tag = b.get("tag")
 
         cx, cy, z = track(b["cam"], u, cam=True)
+        z *= A.ZK
         cam = Cam(cx, cy, z)
         # sky by altitude
         base = spec.get("sky") or SKY_LOW
@@ -187,7 +189,7 @@ def main(spec_path, out_path):
             if f"em{bi}" not in fired:
                 fired.add(f"em{bi}"); sfx_ev.append((tt, "pop", 0.8))
             pb = back_out((bt - 0.05) / 0.35, 2.4) * (1 - ease((bt - 1.35) / 0.35))
-            A.paste_center(frame, bubbles[em], min(VW - 120, sx + 230 * scale), max(250, sy - 230 * scale),
+            A.paste_center(frame, bubbles[em], min(VW - 120, sx + 230 * scale), max(170 if A.WIDE else 250, sy - 230 * scale),
                            pb * max(0.8, min(1.35, scale)))
 
         # beat-level sfx cues
@@ -198,16 +200,17 @@ def main(spec_path, out_path):
         if tag in ("gasps",) and f"cf{bi}" not in fired and bt > 0.2:
             fired.add(f"cf{bi}"); conf.burst(sx, sy, 50, 13)
 
-        frame.alpha_composite(header, ((VW - header.width) // 2, 94 if tt > 0.5 else 94 - int((1 - back_out(tt / 0.5)) * 200)))
-        if in_outro:
+        hy = 28 if A.WIDE else 94
+        frame.alpha_composite(header, ((VW - header.width) // 2, hy if tt > 0.5 else hy - int((1 - back_out(tt / 0.5)) * 200)))
+        if in_outro and not chapter_end:
             if fno % 2 == 0: conf.rain(5)
             if "outro" not in fired:
-                fired.add("outro"); conf.burst(540, 650, 90, 18); sfx_ev.append((tt, "tada", 0.9))
+                fired.add("outro"); conf.burst(VW // 2, SH // 2, 90, 18); sfx_ev.append((tt, "tada", 0.9))
         conf.step_draw(frame)
         frame.alpha_composite(panel, (0, PANEL_Y))
         cap = next(((c0, c, wt) for (c0, c1, c, wt) in b["caps"] if c0 <= tt < c1), None)
         if in_outro:
-            cap = (lead + vdur, spec.get("outro", "See you tomorrow!"), [])
+            cap = None if chapter_end else (lead + vdur, spec.get("outro", "See you tomorrow!"), [])
         if cap:
             draw_caption_glow(frame, cap[1], tt - cap[0], cap[2])
         draw_progress_star(frame, (tt - lead) / vdur, tt)
