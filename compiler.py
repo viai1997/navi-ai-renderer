@@ -3,7 +3,7 @@
 STORY PLAN (what Claude writes)
 {
  "topic": "Why ...?",
- "env": "rain|sunny|night|space|ocean|underwater|indoor",
+ "env": "rain|sunny|night|space|ocean|underwater|indoor|forest|garden|snow|desert|body",
  "objects": [ {"id": "sun", "kind": "icon", "icon": "sun", "x": 160, "y": 290, "size": 160},
               {"id": "drop", "kind": "droplet", "x": 760, "y": 640, "size": 10},
               {"id": "earth", "kind": "planet", "x": 540, "y": 600, "size": 420, "color": [80,150,230]},
@@ -30,11 +30,16 @@ import json, math, sys
 ENV = {
     "rain":       dict(sky=[[104, 178, 240], [196, 236, 250]], props=[{"type": "hills"}], rain=True, alt=True),
     "sunny":      dict(sky=[[96, 186, 250], [214, 242, 255]], props=[{"type": "hills"}], alt=True),
-    "night":      dict(sky=[[14, 20, 60], [70, 60, 140]], props=[{"type": "stars"}, {"type": "hills"}]),
+    "night":      dict(sky=[[14, 20, 60], [70, 60, 140]], props=[{"type": "stars"}, {"type": "hills", "dark": True}]),
     "space":      dict(sky=[[6, 8, 30], [36, 22, 80]], props=[{"type": "stars"}]),
     "ocean":      dict(sky=[[96, 186, 250], [214, 242, 255]], props=[{"type": "sea"}], alt=True),
     "underwater": dict(sky=[[30, 150, 210], [10, 60, 130]], props=[{"type": "bubbles_bg"}]),
     "indoor":     dict(sky=[[255, 242, 222], [250, 226, 196]], props=[{"type": "floor"}]),
+    "forest":     dict(sky=[[110, 190, 245], [214, 242, 255]], props=[{"type": "trees"}, {"type": "hills"}], alt=True),
+    "garden":     dict(sky=[[110, 196, 250], [220, 245, 255]], props=[{"type": "soil", "y": 820}], alt=True),
+    "snow":       dict(sky=[[150, 190, 235], [232, 242, 255]], props=[{"type": "snowfall"}, {"type": "snow_ground"}]),
+    "desert":     dict(sky=[[255, 196, 120], [255, 236, 196]], props=[{"type": "dunes"}], alt=True),
+    "body":       dict(sky=[[255, 176, 172], [255, 218, 206]], props=[{"type": "body_bg"}]),
 }
 SW, SH = 1080, 1462
 TAG_OK = {"whispers", "excited", "curious", "gasps", "giggles", "laughs", "amazed", "softly", "playfully"}
@@ -68,7 +73,7 @@ def compile_story(plan, voice=None, music=None, seconds=50):
             if oid in last:
                 last[oid] = i - 1
         refs = [b.get("focus")] + [e.get(k) for e in b.get("effects", []) for k in ("at", "from", "to")]
-        refs += [x for e in b.get("effects", []) for x in e.get("options", [])]
+        refs += [x for e in b.get("effects", []) for k in ("options", "nodes", "path") for x in e.get(k, [])]
         for oid in refs:
             if oid in first and first[oid] is None:
                 first[oid] = i
@@ -77,8 +82,8 @@ def compile_story(plan, voice=None, music=None, seconds=50):
             first[oid] = 0
 
     # draw order: env background bits, objects (big/far first), ground last-ish
-    back = [p for p in env["props"] if p["type"] in ("stars", "bubbles_bg")]
-    ground = [p for p in env["props"] if p["type"] in ("hills", "sea", "floor")]
+    back = [p for p in env["props"] if p["type"] in ("stars", "bubbles_bg", "trees", "body_bg", "snowfall")]
+    ground = [p for p in env["props"] if p["type"] in ("hills", "sea", "floor", "soil", "snow_ground", "dunes")]
     G = [dict(p) for p in back]
     if env.get("rain"):
         G.append(dict(type="rain", box=plan.get("rain_box", [520, 1060, 360, 1150])))
@@ -250,6 +255,23 @@ def effect_props(e, objs, t_in, view, fo):
         P.append(dict(type="circle_hint", x=o["x"], y=o["y"], r=r + max(6, o["size"] / 30) * 3.5, prog=[[t_in, 0], [t_in + 0.2, 1]]))
         P.append(dict(type="rainbow", x=o["x"], y=o["y"], r=r, band=max(6, o["size"] / 30), a0=0, span=180,
                       prog=[[t_in + 0.2, 0], [min(0.98, t_in + 0.5), 1]], animate=False))
+    elif typ == "cycle":
+        ns = [objs[x] for x in e.get("nodes", []) if x in objs]
+        if len(ns) >= 2:
+            P.append(dict(type="cycle", pts=[(q["x"], q["y"]) for q in ns], r=[q["size"] * 0.6 for q in ns],
+                          prog=[[t_in, 0], [min(0.98, t_in + 0.5), 1]], label=e.get("label", "")[:22], **{"in": t_in}))
+    elif typ == "travel":
+        ns = [objs[x] for x in e.get("path", []) if x in objs]
+        if len(ns) >= 2:
+            P.append(dict(type="travel", pts=[(q["x"], q["y"]) for q in ns], body=e.get("body", "red circle"),
+                          size=e.get("size", 100), **{"in": t_in}))
+    elif typ == "grow" and o:
+        P.append(dict(type="icon", name=e.get("icon", o.get("icon", "seedling")), x=o["x"], y=o["y"] - o["size"] * 0.1,
+                      size=e.get("size", o["size"] * 1.3), growk=[[t_in, 0.1], [min(0.98, t_in + 0.45), 1]],
+                      animate=False, still=True, **{"in": t_in}))
+    elif typ == "pulse" and o and o.get("kind", "icon") == "icon":
+        P.append(dict(type="icon", name=o.get("icon", o["id"]), x=o["x"], y=o["y"], size=o["size"], pulse=True,
+                      still=True, animate=False, **{"in": t_in}))
     elif typ == "quiz":
         ops = [objs[x] for x in e.get("options", []) if x in objs]
         if len(ops) >= 2:
