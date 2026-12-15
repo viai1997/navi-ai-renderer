@@ -41,7 +41,12 @@ ENV = {
     "desert":     dict(sky=[[255, 196, 120], [255, 236, 196]], props=[{"type": "dunes"}], alt=True),
     "body":       dict(sky=[[255, 176, 172], [255, 218, 206]], props=[{"type": "body_bg"}]),
 }
-SW, SH = 1080, 1462
+import os
+WIDE = os.environ.get("NAVI_FORMAT", "") == "wide"
+SW, SH = (1920, 880) if WIDE else (1080, 1462)
+CX0, CY0, Z0 = (960.0, 700.0, 0.95) if WIDE else (540.0, 731.0, 1.0)   # default "wide" camera
+JK = 0.72 if WIDE else 1.0            # Jinny size factor on the shorter wide stage
+CANVAS_W = 1920 if WIDE else 1080
 TAG_OK = {"whispers", "excited", "curious", "gasps", "giggles", "laughs", "amazed", "softly", "playfully"}
 
 
@@ -86,7 +91,7 @@ def compile_story(plan, voice=None, music=None, seconds=50):
     ground = [p for p in env["props"] if p["type"] in ("hills", "sea", "floor", "soil", "snow_ground", "dunes")]
     G = [dict(p) for p in back]
     if env.get("rain"):
-        G.append(dict(type="rain", box=plan.get("rain_box", [520, 1060, 360, 1150])))
+        G.append(dict(type="rain", box=plan.get("rain_box", [CANVAS_W * 0.48, CANVAS_W * 0.98, 360, 1150])))
     obj_props, fg_props = [], []
     for oid, o in objs.items():
         p = obj_prop(o)
@@ -101,8 +106,8 @@ def compile_story(plan, voice=None, music=None, seconds=50):
 
     # ---- camera & Jinny per beat
     out_beats = []
-    prev_cam = (540.0, 731.0, 1.0)
-    prev_js = (1350.0, 520.0, 1.0)
+    prev_cam = (CX0, CY0, Z0)
+    prev_js = (SW + 270.0, SH * 0.36, JK)
     side = 1
     for i, b in enumerate(beats_in):
         tag = b.get("tag") if b.get("tag") in TAG_OK else None
@@ -114,15 +119,15 @@ def compile_story(plan, voice=None, music=None, seconds=50):
         elif fo and view == "close":
             z = _clamp(520.0 / max(1.0, fo["size"]), 0.4, 200)
             cam = (fo["x"], fo["y"] - 40 / z, z)
-        elif fo and fo["size"] > 0 and (fo["x"] < -100 or fo["x"] > 1180 or fo["y"] < -100 or fo["y"] > 1400):
+        elif fo and fo["size"] > 0 and (fo["x"] < -100 or fo["x"] > CANVAS_W + 100 or fo["y"] < -100 or fo["y"] > 1400):
             cam = (fo["x"], fo["y"], 1.0)        # far-away object: pan there at normal zoom
         else:
-            cam = tuple(b.get("cam", (540.0, 731.0, 1.0)))
+            cam = tuple(b.get("cam", (CX0, CY0, Z0)))
         # Jinny target (screen space)
         if tag == "whispers" and not fo:
-            js = (540.0, 760.0, 2.1)
+            js = (SW / 2, SH * 0.52, 2.1 * JK)
         elif fo and view == "inside":
-            js = (885.0, 356.0, 0.46)
+            js = (SW * 0.82, SH * 0.25, 0.46 * JK)
         else:
             if fo:
                 fx = (fo["x"] - cam[0]) * cam[2] + SW / 2
@@ -130,24 +135,24 @@ def compile_story(plan, voice=None, music=None, seconds=50):
                 fr = fo["size"] * cam[2] / 2
                 side = -1 if fx > SW / 2 else 1
                 jx = fx + side * (fr + 190)
-                if not (170 <= jx <= 910):
+                if not (170 <= jx <= SW - 170):
                     side = -side; jx = fx + side * (fr + 190)
-                js = (_clamp(jx, 170, 910), _clamp(fy - 120, 360, 1180), 0.78)
+                js = (_clamp(jx, 170, SW - 170), _clamp(fy - 120, SH * 0.25, SH * 0.8), 0.78 * JK)
             else:
-                js = (540.0 + 180 * side, 760.0, 0.9)
+                js = (SW / 2 + (420 if WIDE else 180) * side, SH * 0.52, 0.9 * JK)
                 side = -side
         cam_keys = [[0, *prev_cam], [0.33, *cam], [1, cam[0] + 6 / cam[2], cam[1], cam[2] * 1.02]]
         js_keys = [[0, *prev_js], [0.3, *js], [1, js[0] + 8, js[1] - 6, js[2]]]
         if i == 0:
             cam_keys = [[0, *cam], [1, cam[0], cam[1], cam[2] * 1.02]]
-            js_keys = [[0, 1350, 520, 1.0], [0.4, *js], [1, js[0], js[1], js[2]]]
+            js_keys = [[0, SW + 270, SH * 0.36, JK], [0.4, *js], [1, js[0], js[1], js[2]]]
         effects = b.get("effects", [])
         props = []
         n = max(1, len(effects))
         for k, e in enumerate(effects):
             t_in = 0.36 + k * (0.5 / n)
             props += effect_props(e, objs, t_in, view, fo)
-        ob = dict(tag=tag, text=b["text"], cam=cam_keys, jinny=[[0, 540, 731, 1.0]], jinny_s=js_keys, props=props)
+        ob = dict(tag=tag, text=b["text"], cam=cam_keys, jinny=[[0, CX0, CY0, 1.0]], jinny_s=js_keys, props=props)
         if b.get("gesture"):
             ob["gesture"] = b["gesture"]
         if fo:
