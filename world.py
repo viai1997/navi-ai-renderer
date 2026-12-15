@@ -16,9 +16,26 @@ from askjinny import icon, nfont, VW
 from render import ease, back_out, lerp
 
 SW, SH = VW, A.PANEL_Y
+XR = 1300 if SW < 1500 else 2200      # right edge for scattered background bits (wider on 16:9)
 NAVY = (20, 36, 66)
 RAINBOW = [(238, 64, 54), (255, 140, 40), (255, 214, 50), (70, 190, 90), (50, 140, 230), (75, 80, 190), (150, 80, 200)]
 RB_NAMES = ["red", "orange", "yellow", "green", "blue", "indigo", "violet"]
+
+# ------------------------------------------------------------------ fast local glow
+
+def local_glow(frame, box, radius, drawfn):
+    """Blur only the region around box (plus 3*radius), not the whole frame. drawfn(d, ox, oy) draws with offset."""
+    pad = int(radius * 3) + 2
+    x0, y0 = max(int(box[0]) - pad, -pad), max(int(box[1]) - pad, -pad)
+    x1, y1 = min(int(box[2]) + pad, frame.width + pad), min(int(box[3]) + pad, frame.height + pad)
+    if x1 <= x0 or y1 <= y0:
+        return
+    g = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    drawfn(ImageDraw.Draw(g), -x0, -y0)
+    g = g.filter(ImageFilter.GaussianBlur(radius))
+    cx0, cy0, cx1, cy1 = max(0, x0), max(0, y0), min(frame.width, x1), min(frame.height, y1)
+    if cx1 > cx0 and cy1 > cy0:
+        frame.alpha_composite(g.crop((cx0 - x0, cy0 - y0, cx1 - x0, cy1 - y0)), (cx0, cy0))
 
 # ------------------------------------------------------------------ keyframes
 
@@ -184,9 +201,9 @@ class World:
             x, y = cam.p(p["x"], p["y"]); R = cam.s(p.get("r", 90)) * min(1, pop)
             if R < 2:
                 return
-            glow = Image.new("RGBA", frame.size, (0, 0, 0, 0))
-            ImageDraw.Draw(glow).ellipse([x - R * 2, y - R * 2, x + R * 2, y + R * 2], fill=(255, 240, 150, 90))
-            frame.alpha_composite(glow.filter(ImageFilter.GaussianBlur(max(2, R * 0.5))))
+            local_glow(frame, (x - R * 2, y - R * 2, x + R * 2, y + R * 2), max(2, R * 0.5),
+                       lambda gd, ox, oy: gd.ellipse([x - R * 2 + ox, y - R * 2 + oy, x + R * 2 + ox, y + R * 2 + oy],
+                                                     fill=(255, 240, 150, 90)))
             d = ImageDraw.Draw(frame)
             for k in range(10):
                 a = t * 0.4 + k * math.pi / 5
@@ -382,7 +399,7 @@ class World:
                 d.line([s0, s1], fill=(220, 196, 156), width=4)
         elif typ == "bubbles_bg":
             for k in range(40):
-                x = rnd.uniform(-200, 1300)
+                x = rnd.uniform(-200, XR)
                 y = 1300 - ((rnd.uniform(0, 1) + t * rnd.uniform(0.04, 0.1)) % 1.0) * 1500
                 sx, sy = cam.p(x, y); r = cam.s(rnd.uniform(6, 18))
                 d.ellipse([sx - r, sy - r, sx + r, sy + r], outline=(230, 250, 255), width=max(2, int(r * 0.2)))
@@ -481,9 +498,9 @@ class World:
             self.draw(frame, cam, q, t, 1.0, 0)
         elif typ == "highlight":
             x, y = cam.p(p["x"], p["y"]); R = cam.s(p["r"]) * (1 + 0.06 * math.sin(t * 6))
-            g = Image.new("RGBA", frame.size, (0, 0, 0, 0))
-            ImageDraw.Draw(g).ellipse([x - R, y - R, x + R, y + R], outline=(255, 230, 90, 255), width=14)
-            frame.alpha_composite(g.filter(ImageFilter.GaussianBlur(8)))
+            local_glow(frame, (x - R, y - R, x + R, y + R), 8,
+                       lambda gd, ox, oy: gd.ellipse([x - R + ox, y - R + oy, x + R + ox, y + R + oy],
+                                                     outline=(255, 230, 90, 255), width=14))
             ImageDraw.Draw(frame).ellipse([x - R, y - R, x + R, y + R], outline=(255, 230, 90), width=6)
         elif typ == "beam":
             pts = [cam.p(*q) for q in p["pts"]]
@@ -535,7 +552,7 @@ class World:
             d.rectangle([a[0], g0 - 6, b[0], a[1]], fill=NAVY)
             d.rectangle([a[0], g0, b[0], a[1]], fill=(110, 200, 100))
             for k in range(60):
-                x = rnd.uniform(-200, 1300); y = rnd.uniform(y0 + 40, y0 + 520); r = rnd.uniform(5, 14)
+                x = rnd.uniform(-200, XR); y = rnd.uniform(y0 + 40, y0 + 520); r = rnd.uniform(5, 14)
                 sx, sy = cam.p(x, y); rr = cam.s(r)
                 d.ellipse([sx - rr, sy - rr * 0.7, sx + rr, sy + rr * 0.7], fill=(176, 160, 140))
         elif typ == "snow_ground":
@@ -548,7 +565,7 @@ class World:
                 d.polygon([(x, y + 7) for x, y in pts], fill=col)
         elif typ == "snowfall":
             for k in range(90):
-                x0 = rnd.uniform(-100, 1180); ph = rnd.uniform(0, 1); sp = rnd.uniform(0.05, 0.12)
+                x0 = rnd.uniform(-100, XR - 120); ph = rnd.uniform(0, 1); sp = rnd.uniform(0.05, 0.12)
                 y = -100 + ((ph + t * sp) % 1.0) * 1350
                 x = x0 + 30 * math.sin(t * 1.3 + k)
                 sx, sy = cam.p(x, y); r = cam.s(rnd.uniform(4, 9))
@@ -563,8 +580,8 @@ class World:
                 d.polygon([(x, y + 7) for x, y in pts], fill=col)
         elif typ == "body_bg":
             for k in range(34):
-                x0 = rnd.uniform(-200, 1300); y = rnd.uniform(-100, 1400); sp = rnd.uniform(20, 50)
-                x = (x0 + t * sp) % 1500 - 200
+                x0 = rnd.uniform(-200, XR); y = rnd.uniform(-100, 1400); sp = rnd.uniform(20, 50)
+                x = (x0 + t * sp) % (XR + 200) - 200
                 sx, sy = cam.p(x, y); r = cam.s(rnd.uniform(18, 34))
                 ang = rnd.uniform(0, 3.14)
                 d.ellipse([sx - r, sy - r * 0.62, sx + r, sy + r * 0.62], fill=(214, 60, 70))
@@ -666,7 +683,12 @@ def jetpack_layer(t, thrust, W, H, HX, HY):
                 f = k / 8
                 pts.append(((x - wf * (1 - f) * math.cos(f * 1.4) + math.sin(t * 30 + f * 6) * 2) * S, (fy + L * lf * f) * S))
             d.polygon(pts, fill=col + (255,))
-    glow = im.filter(ImageFilter.GaussianBlur(10 * S))
+    bb = im.getbbox()
     out = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    out.alpha_composite(glow); out.alpha_composite(im)
+    if bb:   # blur only the boosters' area (same result, far fewer pixels)
+        pad = 32 * S
+        bx0, by0 = max(0, bb[0] - pad), max(0, bb[1] - pad)
+        bx1, by1 = min(im.width, bb[2] + pad), min(im.height, bb[3] + pad)
+        out.alpha_composite(im.crop((bx0, by0, bx1, by1)).filter(ImageFilter.GaussianBlur(10 * S)), (bx0, by0))
+    out.alpha_composite(im)
     return out.resize((W, H), Image.LANCZOS)
