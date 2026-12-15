@@ -171,7 +171,9 @@ class World:
             return
         pop = back_out((u - a_in) / max(0.02, p.get("pop", 0.08)), 1.6) if p.get("animate", True) else 1.0
         if typ == "hills":
-            for i, (col, yb, amp) in enumerate([((140, 214, 120), 1150, 60), ((100, 190, 100), 1210, 40)]):
+            hc = [((52, 98, 96), 1150, 60), ((38, 78, 82), 1210, 40)] if p.get("dark") else \
+                 [((140, 214, 120), 1150, 60), ((100, 190, 100), 1210, 40)]
+            for i, (col, yb, amp) in enumerate(hc):
                 pts = [cam.p(-3000, 4000)]
                 for x in range(-3000, 4200, 60):
                     pts.append(cam.p(x, yb - amp * math.sin(x / 300 + i * 1.7)))
@@ -291,7 +293,11 @@ class World:
             if size < 6 or size > 4000:
                 return
             if p.get("pulse"):
-                size *= 1 + 0.08 * max(0.0, math.sin(t * 7))
+                size *= 1 + 0.12 * max(0.0, math.sin(t * 7))
+            if p.get("growk"):
+                size *= track(p["growk"], u, (1,))[0]
+                if size < 6:
+                    return
             q = 40 if size < 400 else 120
             key = (p["name"], int(min(1400, size)) // q * q + q)
             if key not in self.icon_cache:
@@ -502,6 +508,112 @@ class World:
                     f = (t * 0.5 + k / 5) % 1.0
                     q = partial(pts, max(f, 1e-3))[-1]
                     d.ellipse([q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7], fill=(255, 255, 255))
+        elif typ == "trees":
+            for k in range(-6, 16):
+                x = k * 150 + rnd.uniform(-30, 30); s = rnd.uniform(0.75, 1.25)
+                base = 1150 - 20 * math.sin(x / 300)
+                tx, ty = cam.p(x, base); tw, th = cam.s(26 * s), cam.s(120 * s)
+                d.rectangle([tx - tw / 2 - 5, ty - th - 5, tx + tw / 2 + 5, ty], fill=NAVY)
+                d.rectangle([tx - tw / 2, ty - th, tx + tw / 2, ty], fill=(140, 92, 58))
+                g = (60 + int(rnd.uniform(0, 40)), 150 + int(rnd.uniform(0, 40)), 80)
+                for (dx, dy, r) in ((-40, -150, 62), (40, -150, 62), (0, -205, 72)):
+                    cx_, cy_ = cam.p(x + dx * s, base + dy * s); rr = cam.s(r * s)
+                    d.ellipse([cx_ - rr - 6, cy_ - rr - 6, cx_ + rr + 6, cy_ + rr + 6], fill=NAVY)
+                for (dx, dy, r) in ((-40, -150, 62), (40, -150, 62), (0, -205, 72)):
+                    cx_, cy_ = cam.p(x + dx * s, base + dy * s); rr = cam.s(r * s)
+                    d.ellipse([cx_ - rr, cy_ - rr, cx_ + rr, cy_ + rr], fill=g)
+        elif typ == "soil":
+            y0 = p.get("y", 820)
+            a, b = cam.p(-3000, y0), cam.p(4200, 5000)
+            d.rectangle([a[0], a[1] - 8, b[0], b[1]], fill=NAVY)
+            d.rectangle([a[0], a[1], b[0], b[1]], fill=(150, 102, 62))
+            m1 = cam.p(0, y0 + 200)[1]
+            d.rectangle([a[0], m1, b[0], b[1]], fill=(126, 84, 52))
+            m2 = cam.p(0, y0 + 360)[1]
+            d.rectangle([a[0], m2, b[0], b[1]], fill=(104, 70, 46))
+            g0 = cam.p(0, y0 - 26)[1]
+            d.rectangle([a[0], g0 - 6, b[0], a[1]], fill=NAVY)
+            d.rectangle([a[0], g0, b[0], a[1]], fill=(110, 200, 100))
+            for k in range(60):
+                x = rnd.uniform(-200, 1300); y = rnd.uniform(y0 + 40, y0 + 520); r = rnd.uniform(5, 14)
+                sx, sy = cam.p(x, y); rr = cam.s(r)
+                d.ellipse([sx - rr, sy - rr * 0.7, sx + rr, sy + rr * 0.7], fill=(176, 160, 140))
+        elif typ == "snow_ground":
+            for i, (col, yb, amp) in enumerate([((236, 244, 255), 1150, 50), ((214, 230, 248), 1215, 34)]):
+                pts = [cam.p(-3000, 4000)]
+                for x in range(-3000, 4200, 60):
+                    pts.append(cam.p(x, yb - amp * math.sin(x / 280 + i * 1.3)))
+                pts.append(cam.p(4200, 4000))
+                d.polygon(pts, fill=NAVY)
+                d.polygon([(x, y + 7) for x, y in pts], fill=col)
+        elif typ == "snowfall":
+            for k in range(90):
+                x0 = rnd.uniform(-100, 1180); ph = rnd.uniform(0, 1); sp = rnd.uniform(0.05, 0.12)
+                y = -100 + ((ph + t * sp) % 1.0) * 1350
+                x = x0 + 30 * math.sin(t * 1.3 + k)
+                sx, sy = cam.p(x, y); r = cam.s(rnd.uniform(4, 9))
+                d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(255, 255, 255))
+        elif typ == "dunes":
+            for i, (col, yb, amp) in enumerate([((246, 210, 130), 1120, 70), ((232, 186, 104), 1200, 46)]):
+                pts = [cam.p(-3000, 4000)]
+                for x in range(-3000, 4200, 60):
+                    pts.append(cam.p(x, yb - amp * math.sin(x / 360 + i * 2.1)))
+                pts.append(cam.p(4200, 4000))
+                d.polygon(pts, fill=NAVY)
+                d.polygon([(x, y + 7) for x, y in pts], fill=col)
+        elif typ == "body_bg":
+            for k in range(34):
+                x0 = rnd.uniform(-200, 1300); y = rnd.uniform(-100, 1400); sp = rnd.uniform(20, 50)
+                x = (x0 + t * sp) % 1500 - 200
+                sx, sy = cam.p(x, y); r = cam.s(rnd.uniform(18, 34))
+                ang = rnd.uniform(0, 3.14)
+                d.ellipse([sx - r, sy - r * 0.62, sx + r, sy + r * 0.62], fill=(214, 60, 70))
+                d.ellipse([sx - r * 0.45, sy - r * 0.25, sx + r * 0.45, sy + r * 0.25], fill=(178, 40, 54))
+        elif typ == "cycle":
+            pts = p["pts"]; n = len(pts)
+            prog = track(p.get("prog", [[0, 1]]), u, (1,))[0]
+            cx = sum(q[0] for q in pts) / n; cy = sum(q[1] for q in pts) / n
+            segs = []
+            for i in range(n):
+                a, b = pts[i], pts[(i + 1) % n]
+                ra, rb = p["r"][i], p["r"][(i + 1) % n]
+                L = math.dist(a, b) or 1
+                ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                a2 = (a[0] + ux * ra, a[1] + uy * ra); b2 = (b[0] - ux * rb, b[1] - uy * rb)
+                mx, my = (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2
+                ox, oy = mx - cx, my - cy; ol = math.hypot(ox, oy) or 1
+                bulge = 0.18 * math.dist(a2, b2)
+                c = (mx + ox / ol * bulge, my + oy / ol * bulge)
+                seg = [((1 - s) ** 2 * a2[0] + 2 * (1 - s) * s * c[0] + s * s * b2[0],
+                        (1 - s) ** 2 * a2[1] + 2 * (1 - s) * s * c[1] + s * s * b2[1]) for s in [j / 16 for j in range(17)]]
+                segs.append([cam.p(*q) for q in seg])
+            tot = prog * n
+            col = tuple(p.get("col", (255, 170, 40)))
+            for i, sp in enumerate(segs):
+                f = max(0.0, min(1.0, tot - i))
+                if f <= 0:
+                    break
+                pp = partial(sp, f)
+                poly_line(d, pp, col, 10)
+                if len(pp) >= 2:
+                    arrow_head(d, pp[-2], pp[-1], col, 22)
+            if p.get("label") and prog > 0.6:
+                label(frame, *cam.p(cx, cy), p["label"], min(1.0, (prog - 0.6) / 0.2), (255, 236, 160))
+        elif typ == "travel":
+            pts = [cam.p(*q) for q in p["pts"]]
+            for a, b in zip(pts, pts[1:]):
+                L = math.dist(a, b); n = max(1, int(L / 30))
+                for k in range(0, n, 2):
+                    f0, f1 = k / n, min(1, (k + 1) / n)
+                    d.line([(a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0),
+                            (a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1)], fill=(255, 255, 255), width=5)
+            span = max(0.1, 0.97 - p.get("in", 0))
+            f = max(0.0, min(1.0, (u - p.get("in", 0)) / span))
+            f = ease(f)
+            seg = partial(p["pts"], max(f, 1e-3))
+            bx, by = seg[-1]
+            q = dict(type="icon", name=p["body"], x=bx, y=by, size=p.get("size", 110), still=True, animate=False)
+            self.draw(frame, cam, q, t, 1.0, 0)
         elif typ == "quiz":
             # countdown ring at a world point, then a check on the answer object
             x, y = cam.p(p["x"], p["y"])
