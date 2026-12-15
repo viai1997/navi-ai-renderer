@@ -19,7 +19,9 @@ sys.path.insert(0, HERE)
 from render import audio_env, snap_boundaries, build_ffmpeg, ease, back_out, lerp, TAGS
 from vjinny import VJinny, W as JW, H as JH, HX, HY, sparkle4
 
-VW, VH, FPS = 1080, 1920, 24
+WIDE = os.environ.get("NAVI_FORMAT", "") == "wide"
+VW, VH, FPS = (1920, 1080, 24) if WIDE else (1080, 1920, 24)
+ZK = 1.0          # camera zoom factor for the wide stage
 NUNITO = os.environ.get("NUNITO", os.path.join(HERE, "..", "gfonts", "ofl", "nunito", "Nunito[wght].ttf"))
 FLUENT = os.environ.get("FLUENT_REPO", os.path.join(HERE, "..", "fluent"))
 CINDEX = os.path.join(HERE, "fluent_color_index.txt")
@@ -35,7 +37,14 @@ ORANGE = (255, 150, 50)
 MINT_T, MINT_B = (122, 222, 214), (226, 249, 240)
 
 CARD = (80, 955, 1000, 1440)
-PANEL_Y = 1462
+PANEL_Y = 880 if WIDE else 1462
+CAP_Y = 948 if WIDE else 1598       # caption centre
+PROG_Y = 1046 if WIDE else 1752     # progress bar
+PROG_X = (260, 1660) if WIDE else (130, 950)
+CAP_W = 1560 if WIDE else 860
+CAP_F = 54 if WIDE else 62
+CAP_LINES = 2 if WIDE else 3
+CAP_LH = 64 if WIDE else 78
 
 # ------------------------------------------------------------------ fonts
 _fc = {}
@@ -88,9 +97,8 @@ def icon(name, size, outline=7):
 # ------------------------------------------------------------------ static layers
 
 
-def build_header():
-    f = nfont(50, 850)
-    txt = "ASK JINNY"
+def build_header(txt="ASK JINNY"):
+    f = nfont(50 if len(txt) < 24 else 40, 850)
     tw = f.getlength(txt)
     w, h = int(tw + 160), 96
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -136,7 +144,7 @@ def split_captions(text):
     for p in parts:
         p = p.strip()
         if not p: continue
-        if len(cur) + len(p) < 46:
+        if len(cur) + len(p) < (80 if WIDE else 46):
             cur = (cur + " " + p).strip()
         else:
             if cur: out.append(cur)
@@ -147,7 +155,7 @@ def split_captions(text):
 
 def draw_progress(frame, frac):
     d = ImageDraw.Draw(frame)
-    x0, x1, y = 130, 950, 1752
+    (x0, x1), y = PROG_X, PROG_Y
     d.rounded_rectangle([x0, y - 5, x1, y + 5], radius=5, fill=(43, 68, 102))
     xe = x0 + (x1 - x0) * max(0.0, min(1.0, frac))
     if xe > x0 + 6:
