@@ -98,18 +98,23 @@ jobs:
           CALLBACK: ${{ secrets.MAKE_CALLBACK_URL }}
           ASSET_API: ${{ steps.rel.outputs.asset_api }}
           STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -n "$ASSET_API" ]; then
+            export DOWNLOAD_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET_API")
+          fi
           python3 - <<'EOF'
           import json, os, urllib.request
           p = json.load(open("job.json"))
           res = {}
           try: res = json.load(open("work/job_result.json"))
           except Exception: pass
+          dl = os.environ.get("DOWNLOAD_URL", "")
           body = {"row": p.get("row"), "video_id": p.get("video_id"), "asset_api": os.environ.get("ASSET_API", ""),
-                  "status": "ok" if os.environ.get("ASSET_API") else "failed", "plan": res.get("plan"),
+                  "download_url": dl, "status": "ok" if dl.startswith("https://") else "failed", "plan": res.get("plan"),
                   "duration": res.get("duration"), "run": os.environ.get("GITHUB_RUN_ID")}
           url = os.environ.get("CALLBACK") or p.get("callback")
-          print(body)
+          print({k: v for k, v in body.items() if k != "download_url"}, "download_url set:", bool(dl))
           if url:
               req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
               print(urllib.request.urlopen(req, timeout=60).read()[:200])
