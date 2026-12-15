@@ -78,13 +78,21 @@ def icon(name, size, outline=7):
     path = _resolve(name)
     base = os.path.join(CACHE, re.sub(r"[^a-z0-9]+", "_", path.lower()))
     svg, png = base + ".svg", base + f"_{size}.png"
-    tmp = f".{os.getpid()}.tmp"   # write-then-rename: parallel chapter renders share this cache safely
+    tmp = f".tmp{os.getpid()}"   # write-then-rename: parallel chapter renders share this cache safely
     if not os.path.exists(svg):
         data = subprocess.run(["git", "-C", FLUENT, "show", f"HEAD:{path}"], capture_output=True, check=True).stdout
-        open(svg + tmp, "wb").write(data); os.replace(svg + tmp, svg)
+        open(svg[:-4] + tmp + ".svg", "wb").write(data); os.replace(svg[:-4] + tmp + ".svg", svg)
     if not os.path.exists(png):
-        subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "--keep-aspect-ratio", svg, "-o", png + tmp], check=True)
-        os.replace(png + tmp, png)
+        r = subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "--keep-aspect-ratio", svg, "-o",
+                            png[:-4] + tmp + ".png"], capture_output=True)
+        if r.returncode != 0:   # a few emoji SVGs break librsvg: use a safe icon instead of crashing the render
+            print("icon failed:", name, r.stderr[:120], flush=True)
+            if os.path.exists(png[:-4] + tmp + ".png"):
+                os.remove(png[:-4] + tmp + ".png")
+            out = icon("sparkles", size, outline) if name != "sparkles" else Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            _ic[k] = out
+            return out
+        os.replace(png[:-4] + tmp + ".png", png)
     im = Image.open(png).convert("RGBA")
     pad = outline * 2 + 4
     can = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
