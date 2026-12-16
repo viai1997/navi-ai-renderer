@@ -55,7 +55,6 @@ jobs:
 
       - name: Write job input
         env:
-          PAYLOAD: ${{ toJson(github.event.client_payload) }}
           IN_ID: ${{ inputs.video_id }}
           IN_TOPIC: ${{ inputs.topic }}
           IN_VOICE: ${{ inputs.voice_id }}
@@ -63,12 +62,17 @@ jobs:
         run: |
           python3 - <<'EOF'
           import json, os
-          p = json.loads(os.environ.get("PAYLOAD") or "null") or {}
+          ev = {}
+          try: ev = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
+          except Exception: pass
+          p = ev.get("client_payload") or {}
+          for k in ("callback", "cb_token"):
+              if p.get(k): print(f"::add-mask::{p[k]}")
           if not p:
               p = {"video_id": os.environ["IN_ID"], "topic": os.environ.get("IN_TOPIC", ""),
                    "voice_id": os.environ.get("IN_VOICE", ""), "music_id": os.environ.get("IN_MUSIC", "")}
           json.dump(p, open("job.json", "w"))
-          print({k: (v[:60] if isinstance(v, str) else v) for k, v in p.items()})
+          print({k: (v[:60] if isinstance(v, str) else v) for k, v in p.items() if k not in ("callback", "cb_token")})
           EOF
 
       - name: Render
@@ -112,9 +116,10 @@ jobs:
           dl = os.environ.get("DOWNLOAD_URL", "")
           body = {"row": p.get("row"), "video_id": p.get("video_id"), "asset_api": os.environ.get("ASSET_API", ""),
                   "download_url": dl, "status": "ok" if dl.startswith("https://") else "failed", "plan": res.get("plan"),
-                  "duration": res.get("duration"), "run": os.environ.get("GITHUB_RUN_ID")}
+                  "duration": res.get("duration"), "run": os.environ.get("GITHUB_RUN_ID"),
+                  "token": p.get("cb_token", "")}
           url = os.environ.get("CALLBACK") or p.get("callback")
-          print({k: v for k, v in body.items() if k != "download_url"}, "download_url set:", bool(dl))
+          print({k: v for k, v in body.items() if k not in ("download_url", "token")}, "download_url set:", bool(dl))
           if url:
               req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
               print(urllib.request.urlopen(req, timeout=60).read()[:200])
