@@ -150,7 +150,7 @@ def render_chapter(args):
     last = i == n
     spec = compiler.compile_story(plan, voice=voice, music=None, seconds=ch.get("seconds", 60))
     exp = STYLE["style"] == "explainer"
-    spec.update(topic=topic, header=f"CH {i} · {ch.get('title', '')}"[:30].upper(),
+    spec.update(topic=topic, header=f"CH {i} · {ch.get('title', '')}"[:44 if STYLE['style'] == 'explainer' else 30].upper(),
                 outro_len=2.4 if last else 0.6, chapter_end=not last)
     if exp:
         spec["host"] = "none"
