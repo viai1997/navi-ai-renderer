@@ -77,6 +77,7 @@ def main(spec_path, out_path):
                 mouth[fno] = max(0, 0.5 + 0.5 * math.sin(tt * 17) * math.sin(tt * 6.1))
 
     world = World()
+    host = spec.get("host", "jinny")   # "none" = narrator-only explainer (no on-screen character)
     jin = VJinny()
     header = A.build_header(spec.get("header", "ASK JINNY")); panel = A.build_panel()
     conf = Confetti()
@@ -176,16 +177,17 @@ def main(spec_path, out_path):
         trail.append((sx, sy + (178 + 60) * scale + hover, tt, scale))
         trail = [q for q in trail if tt - q[2] < 0.6]
         dtr = ImageDraw.Draw(frame)
-        for (qx, qy, qt, qs) in trail[::2]:
+        for (qx, qy, qt, qs) in (trail[::2] if host != "none" else []):
             age = (tt - qt) / 0.6
             if speed > 3:
                 sparkle4(dtr, qx + math.sin(qt * 20) * 10 * qs, qy + age * 30 * qs, max(3, 16 * qs * (1 - age)),
                          (255, 240, 170, int(255 * (1 - age))))
-        paste_clip(frame, cs, int(sx - HX * scale), int(sy + hover - HY * scale))
+        if host != "none":
+            paste_clip(frame, cs, int(sx - HX * scale), int(sy + hover - HY * scale))
 
         # reaction bubble
         em = b.get("emote") or EMOTE.get(tag)
-        if em and not in_outro and 0.05 < bt < 1.7:
+        if em and host != "none" and not in_outro and 0.05 < bt < 1.7:
             if f"em{bi}" not in fired:
                 fired.add(f"em{bi}"); sfx_ev.append((tt, "pop", 0.8))
             pb = back_out((bt - 0.05) / 0.35, 2.4) * (1 - ease((bt - 1.35) / 0.35))
@@ -197,12 +199,12 @@ def main(spec_path, out_path):
             k = f"sfx{bi}{cu}{name}"
             if u >= cu and k not in fired:
                 fired.add(k); sfx_ev.append((tt, name, 0.8))
-        if tag in ("gasps",) and f"cf{bi}" not in fired and bt > 0.2:
+        if host != "none" and tag in ("gasps",) and f"cf{bi}" not in fired and bt > 0.2:
             fired.add(f"cf{bi}"); conf.burst(sx, sy, 50, 13)
 
         hy = 28 if A.WIDE else 94
         frame.alpha_composite(header, ((VW - header.width) // 2, hy if tt > 0.5 else hy - int((1 - back_out(tt / 0.5)) * 200)))
-        if in_outro and not chapter_end:
+        if in_outro and not chapter_end and host != "none":
             if fno % 2 == 0: conf.rain(5)
             if "outro" not in fired:
                 fired.add("outro"); conf.burst(VW // 2, SH // 2, 90, 18); sfx_ev.append((tt, "tada", 0.9))

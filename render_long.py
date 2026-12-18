@@ -31,13 +31,17 @@ def sh(cmd):
     subprocess.run(cmd, check=True)
 
 
+STYLE = {"style": "jinny"}   # set per job: "jinny" (kids special) or "explainer" (general, narrator only)
+
+
 def title_card(path, kicker, title, seconds=2.6, seed=0):
     """Animated chapter card: night-sky gradient, sparkles, Jinny zooms through, title pops in."""
     rnd = random.Random(seed)
+    exp = STYLE["style"] == "explainer"
     jin = VJinny()
     n = int(seconds * FPS)
     y = np.linspace(0, 1, VH)[:, None, None]
-    top, bot = np.array([34, 28, 96]), np.array([118, 70, 170])
+    top, bot = (np.array([8, 14, 32]), np.array([18, 52, 78])) if exp else (np.array([34, 28, 96]), np.array([118, 70, 170]))
     bg = Image.fromarray(np.repeat((top + (bot - top) * y).astype(np.uint8), VW, 1), "RGB").convert("RGBA")
     stars = [(rnd.uniform(0, VW), rnd.uniform(0, VH), rnd.uniform(3, 9), rnd.uniform(0, 6)) for _ in range(70)]
     fk, ft = nfont(56, 900), nfont(104 if len(title) < 22 else 80, 900)
@@ -60,14 +64,18 @@ def title_card(path, kicker, title, seconds=2.6, seed=0):
             sparkle4(d, sx, sy, r * (0.6 + 0.4 * a), (255, 240, 190, int(120 + 135 * a)))
         # Jinny swoops left -> right behind the title
         u = min(1.0, t / 1.6)
+        if exp:   # explainer: no character, a thin light streak sweeps the frame
+            d.line([(-200 + (VW + 400) * ease(u) - 500, VH * 0.5 + 220), (-200 + (VW + 400) * ease(u), VH * 0.5 + 220)],
+                   fill=(120, 220, 255, 180), width=4)
         jx = -300 + (VW + 600) * ease(u); jy = VH * 0.62 - 160 * math.sin(u * math.pi)
         jl = jin.frame(t, mouth=0.4, expr="star", gesture="cheer", blink=0, tilt=-8, look=(1, 0))
-        comp = Image.new("RGBA", (JW, JH), (0, 0, 0, 0))
-        comp.alpha_composite(jetpack_layer(t, 1.0, JW, JH, HX, HY)); comp.alpha_composite(jl)
-        comp = comp.rotate(-12, resample=Image.BICUBIC, center=(HX, HY + 120))
-        s = 0.55
-        cs = comp.resize((int(JW * s), int(JH * s)), Image.BILINEAR)
-        A.paste_clip(fr, cs, int(jx - HX * s), int(jy - HY * s))
+        if not exp:
+            comp = Image.new("RGBA", (JW, JH), (0, 0, 0, 0))
+            comp.alpha_composite(jetpack_layer(t, 1.0, JW, JH, HX, HY)); comp.alpha_composite(jl)
+            comp = comp.rotate(-12, resample=Image.BICUBIC, center=(HX, HY + 120))
+            s = 0.55
+            cs = comp.resize((int(JW * s), int(JH * s)), Image.BILINEAR)
+            A.paste_clip(fr, cs, int(jx - HX * s), int(jy - HY * s))
         # card
         p = back_out(min(1.0, max(0.0, (t - 0.25) / 0.45)), 2.0)
         if p > 0.02:
@@ -77,10 +85,11 @@ def title_card(path, kicker, title, seconds=2.6, seed=0):
             y0 = VH / 2 - ch / 2
             dc.rounded_rectangle([x0, y0, x1, y0 + ch], radius=70, fill=NAVY + (255,))
             dc.rounded_rectangle([x0 + 10, y0 + 10, x1 - 10, y0 + ch - 10], radius=62, fill=(255, 255, 255, 255))
-            dc.text((VW / 2, y0 + 100), kicker, font=fk, fill=(255, 150, 50), anchor="mm")
+            dc.text((VW / 2, y0 + 100), kicker, font=fk, fill=(0, 140, 190) if exp else (255, 150, 50), anchor="mm")
             for k, l in enumerate(lines):
                 dc.text((VW / 2, y0 + 240 + 95 * k), l, font=ft, fill=NAVY, anchor="mm")
-            sparkle4(dc, x0 + 60, y0 + 100, 22, YEL + (255,)); sparkle4(dc, x1 - 60, y0 + 100, 22, YEL + (255,))
+            if not exp:
+                sparkle4(dc, x0 + 60, y0 + 100, 22, YEL + (255,)); sparkle4(dc, x1 - 60, y0 + 100, 22, YEL + (255,))
             A.paste_center(fr, card, VW / 2, VH / 2, p)
         if t > seconds - 0.35:   # quick fade to white flash -> next scene
             w = (t - (seconds - 0.35)) / 0.35
@@ -101,6 +110,28 @@ def to_parts(mp4, stem):
     return stem + ".v.mp4", stem + ".wav"
 
 
+def probe(path):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                                capture_output=True, text=True).stdout.strip())
+
+
+def make_short(src, out, a, b, title):
+    """9:16 Short from a slice of the wide video: blurred fill behind, full frame in the middle, title on top."""
+    card = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0)); d = ImageDraw.Draw(card)
+    f = nfont(74 if len(title) < 20 else 60, 900)
+    tw = f.getlength(title) + 100
+    d.rounded_rectangle([540 - tw / 2, 300, 540 + tw / 2, 430], radius=60, fill=(255, 255, 255, 235))
+    d.text((540, 365), title, font=f, fill=NAVY, anchor="mm")
+    d.text((540, 1560), "Full video on the channel", font=nfont(46, 800), fill=(255, 255, 255), anchor="mm")
+    card.save("short_overlay.png")
+    sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.2f}", "-i", src, "-i", "short_overlay.png", "-t", f"{b - a:.2f}",
+        "-filter_complex",
+        "[0:v]split=2[bg][fg];[bg]scale=-2:1920,crop=1080:1920,boxblur=24:2,eq=brightness=-0.18[b];"
+        "[fg]scale=1080:-2[f];[b][f]overlay=0:(H-h)/2[v];[v][1:v]overlay=0:0,fps=24,format=yuv420p[o]",
+        "-map", "[o]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+        "-c:a", "aac", "-b:a", "160k", "-af", "afade=t=in:d=0.3", "-movflags", "+faststart", out])
+
+
 def render_chapter(args):
     from render_job import gdrive_download, fallback_plan, plan_text_matches
     import compiler, flyrender
@@ -118,10 +149,13 @@ def render_chapter(args):
         plan, used = fallback_plan(ch.get("title", topic), script), "fallback"
     last = i == n
     spec = compiler.compile_story(plan, voice=voice, music=None, seconds=ch.get("seconds", 60))
+    exp = STYLE["style"] == "explainer"
     spec.update(topic=topic, header=f"CH {i} · {ch.get('title', '')}"[:30].upper(),
                 outro_len=2.4 if last else 0.6, chapter_end=not last)
+    if exp:
+        spec["host"] = "none"
     if last:
-        spec["outro"] = outro or "What an adventure! See you next Saturday!"
+        spec["outro"] = outro or ("Thanks for watching. See you tomorrow!" if exp else "What an adventure! See you next Saturday!")
     json.dump(spec, open(f"spec{i}.json", "w"))
     flyrender.main(f"spec{i}.json", f"ch{i}.mp4")
     return to_parts(f"ch{i}.mp4", f"p{i:02d}b"), used
@@ -130,11 +164,13 @@ def render_chapter(args):
 def main(job_path):
     from render_job import gdrive_download
     job = json.load(open(job_path))
+    STYLE["style"] = job.get("style", "jinny")
+    kicker = "NAVI AI EXPLAINS" if STYLE["style"] == "explainer" else "JINNY SPECIAL"
     vid, topic = job.get("video_id", "special"), job.get("topic", "")
     chs = job["chapters"]
     music = gdrive_download(job.get("music_id"), "music.mp3") if job.get("music_id") else None
     vparts, aparts, report = [], [], []
-    title_card("card0.mp4", "JINNY SPECIAL", topic[:70] or "Big Adventure", seconds=3.2, seed=0)
+    title_card("card0.mp4", kicker, topic[:70] or "Big Adventure", seconds=3.2, seed=0)
     for p in to_parts("card0.mp4", "p00"):
         (vparts if p.endswith(".mp4") else aparts).append(p)
     with mp.get_context("fork").Pool(max(1, min(len(chs), os.cpu_count() or 2))) as pool:
@@ -144,6 +180,13 @@ def main(job_path):
         v, a = to_parts(f"card{i}.mp4", f"p{i:02d}a"); vparts.append(v); aparts.append(a)
         vparts.append(parts[0]); aparts.append(parts[1])
         report.append({"chapter": i, "plan": used})
+    seg = []   # (start, end) of each chapter body in the final video, for Shorts
+    pos = 0.0
+    for p in vparts:
+        d = probe(p)
+        if re.search(r"p\d\db\.v\.mp4$", p):
+            seg.append((pos, pos + d))
+        pos += d
     open("v.txt", "w").write("".join(f"file '{p}'\n" for p in vparts))
     open("a.txt", "w").write("".join(f"file '{p}'\n" for p in aparts))
     sh(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "v.txt", "-c", "copy", "video.mp4"])
@@ -160,7 +203,13 @@ def main(job_path):
         cmd += ["-map", "0:v", "-map", "1:a"]
     cmd += ["-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", f"{dur:.2f}", "-movflags", "+faststart", "out.mp4"]
     sh(cmd)
-    json.dump({"video_id": vid, "duration": round(dur, 1), "chapters": report,
+    shorts = []
+    for k, ci in enumerate(job.get("shorts", []), 1):   # chapter numbers to cut as vertical Shorts
+        if 1 <= ci <= len(seg):
+            a, b = seg[ci - 1]
+            make_short("out.mp4", f"short{k}.mp4", a, min(b, a + 58), chs[ci - 1].get("title", topic))
+            shorts.append(f"short{k}.mp4")
+    json.dump({"video_id": vid, "duration": round(dur, 1), "chapters": report, "shorts": shorts,
                "plan": ",".join(r["plan"] for r in report)}, open("job_result.json", "w"))
     print("rendered", vid, round(dur, 1), report)
 

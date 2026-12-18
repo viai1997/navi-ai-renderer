@@ -66,13 +66,13 @@ jobs:
           try: ev = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
           except Exception: pass
           p = ev.get("client_payload") or {}
-          for k in ("callback", "cb_token"):
+          for k in ("callback", "callback_override", "cb_token"):
               if p.get(k): print(f"::add-mask::{p[k]}")
           if not p:
               p = {"video_id": os.environ["IN_ID"], "topic": os.environ.get("IN_TOPIC", ""),
                    "voice_id": os.environ.get("IN_VOICE", ""), "music_id": os.environ.get("IN_MUSIC", "")}
           json.dump(p, open("job.json", "w"))
-          print({k: (v[:60] if isinstance(v, str) else v) for k, v in p.items() if k not in ("callback", "cb_token")})
+          print({k: (v[:60] if isinstance(v, str) else v) for k, v in p.items() if k not in ("callback", "callback_override", "cb_token")})
           EOF
 
       - name: Render
@@ -91,9 +91,13 @@ jobs:
           VID=$(python3 -c "import json;print(json.load(open('job.json')).get('video_id','video'))")
           TAG="video-${VID}-${{ github.run_id }}"
           cp work/out.mp4 "${VID}.mp4"
-          gh release create "$TAG" "${VID}.mp4" --title "$VID" --notes "Rendered by Actions run ${{ github.run_id }}"
-          ASSET_API=$(gh api repos/${{ github.repository }}/releases/tags/$TAG --jq '.assets[0].url')
+          FILES="${VID}.mp4"
+          for s in work/short*.mp4; do [ -f "$s" ] && cp "$s" "${VID}-$(basename $s)" && FILES="$FILES ${VID}-$(basename $s)"; done
+          gh release create "$TAG" $FILES --title "$VID" --notes "Rendered by Actions run ${{ github.run_id }}"
+          ASSET_API=$(gh api repos/${{ github.repository }}/releases/tags/$TAG --jq ".assets[] | select(.name==\"${VID}.mp4\") | .url")
+          SHORTS_API=$(gh api repos/${{ github.repository }}/releases/tags/$TAG --jq '[.assets[] | select(.name|test("-short[0-9]+\\.mp4$")) | .url] | sort | join(" ")')
           echo "asset_api=$ASSET_API" >> "$GITHUB_OUTPUT"
+          echo "shorts_api=$SHORTS_API" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Tell Make the video is ready
@@ -101,12 +105,18 @@ jobs:
         env:
           CALLBACK: ${{ secrets.MAKE_CALLBACK_URL }}
           ASSET_API: ${{ steps.rel.outputs.asset_api }}
+          SHORTS_API: ${{ steps.rel.outputs.shorts_api }}
           STATUS: ${{ job.status }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$ASSET_API" ]; then
             export DOWNLOAD_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET_API")
           fi
+          SU=""
+          for a in $SHORTS_API; do
+            SU="$SU $(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$a")"
+          done
+          export SHORT_URLS="$SU"
           python3 - <<'EOF'
           import json, os, urllib.request
           p = json.load(open("job.json"))
@@ -117,9 +127,11 @@ jobs:
           body = {"row": p.get("row"), "video_id": p.get("video_id"), "asset_api": os.environ.get("ASSET_API", ""),
                   "download_url": dl, "status": "ok" if dl.startswith("https://") else "failed", "plan": res.get("plan"),
                   "duration": res.get("duration"), "run": os.environ.get("GITHUB_RUN_ID"),
+                  "short1_url": (os.environ.get("SHORT_URLS", "").split() + ["", ""])[0],
+                  "short2_url": (os.environ.get("SHORT_URLS", "").split() + ["", ""])[1],
                   "token": p.get("cb_token", "")}
-          url = os.environ.get("CALLBACK") or p.get("callback")
-          print({k: v for k, v in body.items() if k not in ("download_url", "token")}, "download_url set:", bool(dl))
+          url = p.get("callback_override") or os.environ.get("CALLBACK") or p.get("callback")
+          print({k: v for k, v in body.items() if k not in ("download_url", "token", "short1_url", "short2_url")}, "download_url set:", bool(dl))
           if url:
               req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
               print(urllib.request.urlopen(req, timeout=60).read()[:200])
