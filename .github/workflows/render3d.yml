@@ -133,7 +133,7 @@ jobs:
 
   final:
     needs: [prep, blender]
-    if: always() && needs.prep.result == 'success'
+    if: ${{ !cancelled() && needs.prep.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
