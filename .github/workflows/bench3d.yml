@@ -1,0 +1,54 @@
+name: Bench 3D settings
+on:
+  workflow_dispatch:
+    inputs:
+      chapter: {default: "1"}
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cfg: ["24 1.0 4 0.08", "12 0.667 3 0.1", "8 0.5 2 0.15", "16 0.75 3 0.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg librsvg2-bin libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3 > /dev/null
+          pip install --quiet pillow numpy scipy
+      - uses: actions/cache@v4
+        with: {path: "fluent\ngfonts", key: assets-v1}
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.2.0}
+      - name: Assets + Blender
+        run: |
+          [ -d fluent/.git ] || git clone --filter=blob:none --no-checkout --depth 1 https://github.com/microsoft/fluentui-emoji.git fluent
+          git -C fluent ls-tree -r --name-only HEAD assets | grep -E '/Color/.*\.svg$' | grep -vE '_(light|medium|dark|medium-light|medium-dark)\.svg$' > fluent_color_index.txt
+          if [ ! -f "gfonts/ofl/nunito/Nunito[wght].ttf" ]; then
+            git clone --filter=blob:none --no-checkout --depth 1 https://github.com/google/fonts.git gfonts
+            cd gfonts && git sparse-checkout init --no-cone && echo '/ofl/nunito/*' > .git/info/sparse-checkout && git checkout && cd ..
+          fi
+          if [ ! -x blender/blender ]; then
+            F=blender-4.2.0-linux-x64.tar.xz
+            for i in 1 2 3 4 5 6; do
+              for U in https://download.blender.org/release/Blender4.2/$F https://mirror.clarkson.edu/blender/release/Blender4.2/$F https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/$F; do
+                curl -fsSL --retry 3 -o b.tar.xz "$U" && xz -t b.tar.xz && break 2
+              done
+              sleep $((RANDOM % 40 + 20 * i))
+            done
+            tar -xJf b.tar.xz && rm b.tar.xz && mv blender-4.2.0-linux-x64 blender
+          fi
+      - name: Bench ${{ matrix.cfg }}
+        env:
+          FLUENT_REPO: ${{ github.workspace }}/fluent
+          NUNITO: ${{ github.workspace }}/gfonts/ofl/nunito/Nunito[wght].ttf
+        run: |
+          set -- ${{ matrix.cfg }}
+          export NAVI_3D_SAMPLES=$1 NAVI_3D_RES=$2 NAVI_3D_BOUNCES=$3 NAVI_3D_NOISE=$4
+          mkdir w && cd w && python3 ../bench/make_timeline.py ../jobs/EXPLAIN-TEST3.json ${{ inputs.chapter }} | tail -2
+          nproc
+          ../blender/blender -b --factory-startup -noaudio -P ../scene3d.py -- bg3d/timeline.json $PWD/out 40 42 2>&1 | grep -E "scene3d|Saved|Error|rror|Time" | tail -n 12
+      - uses: actions/upload-artifact@v4
+        with: {name: "bench-${{ strategy.job-index }}", path: w/out/*.jpg}

@@ -36,16 +36,27 @@ sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.cycles.samples = SAMPLES
 sc.cycles.use_adaptive_sampling = True
-sc.cycles.adaptive_threshold = 0.05
+sc.cycles.adaptive_threshold = float(os.environ.get("NAVI_3D_NOISE", "0.08"))
 sc.cycles.use_denoising = True
 try:
     sc.cycles.denoiser = "OPENIMAGEDENOISE"
 except Exception:
     pass
-sc.cycles.max_bounces = 6
-sc.cycles.transmission_bounces = 6
-sc.cycles.glossy_bounces = 3
-sc.cycles.diffuse_bounces = 2
+B = int(os.environ.get("NAVI_3D_BOUNCES", "4"))
+sc.cycles.max_bounces = B
+sc.cycles.transmission_bounces = B
+sc.cycles.transparent_max_bounces = 8
+sc.cycles.glossy_bounces = min(B, 2)
+sc.cycles.diffuse_bounces = min(B, 1)
+sc.cycles.caustics_reflective = False
+sc.cycles.caustics_refractive = False
+sc.cycles.blur_glossy = 1.0
+sc.cycles.adaptive_min_samples = 4
+try:
+    sc.cycles.denoising_use_gpu = False
+    sc.cycles.denoising_prefilter = "FAST"
+except Exception:
+    pass
 sc.render.use_persistent_data = True
 sc.render.resolution_x, sc.render.resolution_y = VW, VH
 sc.render.resolution_percentage = int(RES * 100)
