@@ -80,7 +80,14 @@ def icon(name, size, outline=7):
     svg, png = base + ".svg", base + f"_{size}.png"
     tmp = f".tmp{os.getpid()}"   # write-then-rename: parallel chapter renders share this cache safely
     if not os.path.exists(svg):
-        data = subprocess.run(["git", "-C", FLUENT, "show", f"HEAD:{path}"], capture_output=True, check=True).stdout
+        for attempt in range(4):   # blobless clone: the blob is fetched on demand and can fail transiently
+            r_ = subprocess.run(["git", "-C", FLUENT, "show", f"HEAD:{path}"], capture_output=True)
+            if r_.returncode == 0:
+                break
+            print("icon fetch retry", name, r_.stderr[:160], flush=True)
+            import time as _t; _t.sleep(2 + 3 * attempt)
+        r_.check_returncode()
+        data = r_.stdout
         open(svg[:-4] + tmp + ".svg", "wb").write(data); os.replace(svg[:-4] + tmp + ".svg", svg)
     if not os.path.exists(png):
         r = subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "--keep-aspect-ratio", svg, "-o",

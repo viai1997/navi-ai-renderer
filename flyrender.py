@@ -34,8 +34,11 @@ def dump_3d(spec, beats, gprops, nframes, lead, beat_at):
             if p["type"] == "icon":
                 os.makedirs(os.path.join(spec["dump3d"], "icons"), exist_ok=True)
                 ip = os.path.join(spec["dump3d"], "icons", p["oid"] + ".png")
-                A.icon(p["name"], 512, outline=0).save(ip)
-                o["png"] = ip
+                try:
+                    A.icon(p["name"], 512, outline=0).save(ip)
+                    o["png"] = ip
+                except Exception as e:
+                    print("3D icon skipped:", p["name"], e, flush=True)
             objs.append(o); oids.append(p)
     frames = []
     for fno in range(nframes):
