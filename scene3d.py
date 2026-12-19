@@ -15,8 +15,8 @@ T = json.load(open(argv[0]))
 OUT = argv[1]
 F0 = int(argv[2]) if len(argv) > 2 else 0
 F1 = int(argv[3]) if len(argv) > 3 else len(T["frames"]) - 1
-SAMPLES = int(os.environ.get("NAVI_3D_SAMPLES", "24"))
-RES = float(os.environ.get("NAVI_3D_RES", "1.0"))      # render scale (overlay pass resizes to full HD)
+SAMPLES = int(os.environ.get("NAVI_3D_SAMPLES", "8"))
+RES = float(os.environ.get("NAVI_3D_RES", "0.667"))      # render scale (overlay pass resizes to full HD)
 os.makedirs(OUT, exist_ok=True)
 
 VW, VH, SW, SH = T["vw"], T["vh"], T["sw"], T["sh"]
@@ -36,13 +36,13 @@ sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.cycles.samples = SAMPLES
 sc.cycles.use_adaptive_sampling = True
-sc.cycles.adaptive_threshold = float(os.environ.get("NAVI_3D_NOISE", "0.08"))
+sc.cycles.adaptive_threshold = float(os.environ.get("NAVI_3D_NOISE", "0.1"))
 sc.cycles.use_denoising = True
 try:
     sc.cycles.denoiser = "OPENIMAGEDENOISE"
 except Exception:
     pass
-B = int(os.environ.get("NAVI_3D_BOUNCES", "4"))
+B = int(os.environ.get("NAVI_3D_BOUNCES", "3"))
 sc.cycles.max_bounces = B
 sc.cycles.transmission_bounces = B
 sc.cycles.transparent_max_bounces = 8
@@ -138,12 +138,12 @@ DAY = ENV in ("rain", "sunny", "forest", "garden", "snow", "desert", "ocean")
 def world_stars(dark=(0.004, 0.005, 0.018), nebula=(0.05, 0.02, 0.09)):
     tc = wn.nodes.new("ShaderNodeTexCoord")
     vor = wn.nodes.new("ShaderNodeTexVoronoi")
-    vor.inputs["Scale"].default_value = 420
+    vor.inputs["Scale"].default_value = 260
     vor.inputs["Randomness"].default_value = 1.0
     mr = wn.nodes.new("ShaderNodeMapRange")
     mr.inputs["From Min"].default_value = 0.0
-    mr.inputs["From Max"].default_value = 0.035
-    mr.inputs["To Min"].default_value = 6.0
+    mr.inputs["From Max"].default_value = 0.06
+    mr.inputs["To Min"].default_value = 14.0
     mr.inputs["To Max"].default_value = 0.0
     mr.clamp = True
     nz = wn.nodes.new("ShaderNodeTexNoise")
@@ -239,33 +239,77 @@ objs = []
 suns = [o for o in T["objects"] if o["type"] == "sun" or (o.get("name") or "") == "sun"]
 
 
+def disk_mat(name, inner, outer, strength, r_in, r_out):
+    """Emissive accretion-disk material: hot white-yellow at the inner edge to deep orange, fading out."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != "OUTPUT_MATERIAL":
+            nt.nodes.remove(n)
+    out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    ln = nt.nodes.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = r_in; mr.inputs["From Max"].default_value = r_out
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (*inner, 1)
+    ramp.color_ramp.elements[1].position = 0.55
+    ramp.color_ramp.elements[1].color = (*outer, 1)
+    e3 = ramp.color_ramp.elements.new(1.0); e3.color = (0, 0, 0, 1)
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 6.0 / max(r_out, 1)
+    nz.inputs["Detail"].default_value = 6
+    mul = nt.nodes.new("ShaderNodeMixRGB"); mul.blend_type = "MULTIPLY"; mul.inputs["Fac"].default_value = 0.55
+    em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = strength
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    bw = nt.nodes.new("ShaderNodeRGBToBW")
+    nt.links.new(tc.outputs["Object"], ln.inputs[0])
+    nt.links.new(ln.outputs["Value"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], ramp.inputs["Fac"])
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    nt.links.new(ramp.outputs["Color"], mul.inputs[1])
+    nt.links.new(nz.outputs["Color"], mul.inputs[2])
+    nt.links.new(mul.outputs["Color"], em.inputs["Color"])
+    nt.links.new(ramp.outputs["Color"], bw.inputs["Color"])
+    nt.links.new(bw.outputs["Val"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
 def bh(o, x, y, r):
-    """Black hole: shadow sphere, glowing accretion disk, thin photon ring."""
+    """Black hole: shadow, near edge-on accretion disk, lensed image of the far disk wrapping over and under
+    the shadow (the 'Interstellar' look), and a thin photon ring."""
     root = bpy.data.objects.new("bh_" + o["oid"], None)
     bpy.context.collection.objects.link(root)
     root.location = W(x, y)
+    rs = r * 0.36
     m, _ = mat("bh_shadow", color=(0, 0, 0), rough=1.0)
-    s = sphere("bhs", (0, 0, 0), r * 0.42, m)
-    s.parent = root
-    dm, db = mat("disk", emit=(1.0, 0.55, 0.18), strength=6.0, color=(0, 0, 0))
-    nt = dm.node_tree
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    grad = nt.nodes.new("ShaderNodeTexGradient"); grad.gradient_type = "SPHERICAL"
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.6, 0.12, 0.02, 1)
-    ramp.color_ramp.elements[1].color = (1.0, 0.92, 0.75, 1)
-    nt.links.new(tc.outputs["Object"], grad.inputs["Vector"])
-    nt.links.new(grad.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], db.inputs["Emission Color"] if "Emission Color" in db.inputs else db.inputs["Emission"])
-    bpy.ops.mesh.primitive_torus_add(major_radius=r * 0.78, minor_radius=r * 0.3, major_segments=96, minor_segments=24)
-    d = bpy.context.object
-    d.scale = (1, 1, 0.06)
-    d.rotation_euler = (math.radians(78), 0, math.radians(8))
-    d.data.materials.append(dm)
-    bpy.ops.object.shade_smooth()
+    sphere("bhs", (0, 0, 0), rs, m).parent = root
+    hot, warm = (1.0, 0.93, 0.78), (1.0, 0.42, 0.08)
+    # front disk: a thin annulus, tilted 12 degrees from edge-on
+    N = 160
+    vs = [(rr * math.cos(2 * math.pi * k / N), rr * math.sin(2 * math.pi * k / N), 0)
+          for rr in (rs * 1.25, r * 1.25) for k in range(N)]
+    fs = [(k, (k + 1) % N, N + (k + 1) % N, N + k) for k in range(N)]
+    me = bpy.data.meshes.new("diskmesh"); me.from_pydata(vs, [], fs); me.update()
+    d = bpy.data.objects.new("disk_" + o["oid"], me)
+    bpy.context.collection.objects.link(d)
+    d.data.materials.append(disk_mat("disk", hot, warm, 7.0, rs * 1.25, r * 1.25))
+    d.rotation_euler = (math.radians(12), 0, math.radians(-6))
     d.parent = root
-    rm, _ = mat("ring", emit=(1.0, 0.8, 0.55), strength=9.0, color=(0, 0, 0))
-    bpy.ops.mesh.primitive_torus_add(major_radius=r * 0.47, minor_radius=r * 0.012, major_segments=128, minor_segments=8)
+    # lensed far side of the disk: a ring facing the camera hugging the shadow
+    bpy.ops.mesh.primitive_torus_add(major_radius=rs * 1.32, minor_radius=rs * 0.22, major_segments=128, minor_segments=16)
+    h = bpy.context.object
+    h.rotation_euler = (math.radians(90), 0, 0)
+    h.scale = (1.0, 1.0, 0.35)
+    h.data.materials.append(disk_mat("halo", hot, warm, 5.0, rs * 1.1, rs * 1.6))
+    bpy.ops.object.shade_smooth()
+    h.parent = root
+    rm, _ = mat("ring", emit=(1.0, 0.9, 0.7), strength=12.0, color=(0, 0, 0))
+    bpy.ops.mesh.primitive_torus_add(major_radius=rs * 1.04, minor_radius=rs * 0.018, major_segments=128, minor_segments=8)
     ring = bpy.context.object
     ring.rotation_euler = (math.radians(90), 0, 0)
     ring.data.materials.append(rm)
