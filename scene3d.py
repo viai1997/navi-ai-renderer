@@ -420,17 +420,20 @@ for a in bpy.data.actions:
             k.interpolation = "LINEAR" if fc.data_path != "hide_render" else "CONSTANT"
 
 # ------------------------------------------------------------------ bloom (compositor)
-sc.use_nodes = True
-ct = sc.node_tree
-rl = ct.nodes["Render Layers"]
-comp = ct.nodes["Composite"]
-gl = ct.nodes.new("CompositorNodeGlare")
-gl.glare_type = "FOG_GLOW"
-gl.quality = "MEDIUM"
-gl.threshold = 1.0
-gl.size = 8
-ct.links.new(rl.outputs["Image"], gl.inputs["Image"])
-ct.links.new(gl.outputs["Image"], comp.inputs["Image"])
+GLARE = os.environ.get("NAVI_3D_GLARE", "1") == "1"
+sc.use_nodes = GLARE
+ct = sc.node_tree if GLARE else None
+if GLARE:
+    pass
+    rl = ct.nodes["Render Layers"]
+    comp = ct.nodes["Composite"]
+    gl = ct.nodes.new("CompositorNodeGlare")
+    gl.glare_type = "FOG_GLOW"
+    gl.quality = "LOW"
+    gl.threshold = 1.0
+    gl.size = 7
+    ct.links.new(rl.outputs["Image"], gl.inputs["Image"])
+    ct.links.new(gl.outputs["Image"], comp.inputs["Image"])
 
 print(f"scene3d: env={ENV} objects={sum(o is not None for o in objs)} frames {F0}-{F1}", flush=True)
 bpy.ops.render.render(animation=True)

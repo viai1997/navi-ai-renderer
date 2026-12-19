@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       chapter: {default: "1"}
+permissions:
+  contents: write
 jobs:
   bench:
     runs-on: ubuntu-latest
@@ -10,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cfg: ["24 1.0 4 0.08", "12 0.667 3 0.1", "8 0.5 2 0.15", "16 0.75 3 0.1"]
+        cfg: ["8 0.5 2 0.15 0", "8 0.5 2 0.15 1", "12 0.667 3 0.1 1", "16 1.0 3 0.1 0"]
     steps:
       - uses: actions/checkout@v4
       - name: Packages
@@ -46,9 +48,15 @@ jobs:
           NUNITO: ${{ github.workspace }}/gfonts/ofl/nunito/Nunito[wght].ttf
         run: |
           set -- ${{ matrix.cfg }}
-          export NAVI_3D_SAMPLES=$1 NAVI_3D_RES=$2 NAVI_3D_BOUNCES=$3 NAVI_3D_NOISE=$4
+          export NAVI_3D_SAMPLES=$1 NAVI_3D_RES=$2 NAVI_3D_BOUNCES=$3 NAVI_3D_NOISE=$4 NAVI_3D_GLARE=$5
           mkdir w && cd w && python3 ../bench/make_timeline.py ../jobs/EXPLAIN-TEST3.json ${{ inputs.chapter }} | tail -2
           nproc
-          ../blender/blender -b --factory-startup -noaudio -P ../scene3d.py -- bg3d/timeline.json $PWD/out 40 42 2>&1 | grep -E "scene3d|Saved|Error|rror|Time" | tail -n 12
-      - uses: actions/upload-artifact@v4
-        with: {name: "bench-${{ strategy.job-index }}", path: w/out/*.jpg}
+          ../blender/blender -b --factory-startup -noaudio -P ../scene3d.py -- bg3d/timeline.json $PWD/out 40 42 > b.log 2>&1 || true
+          grep -E "scene3d|rror" b.log | head; grep "Fra:" b.log | awk -F'|' '{split($4,a," "); k=$1 a[1]; if(k!=p){print; p=k}}' | cut -c1-120 | tail -40
+      - name: Frames to a release (for review)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          T=bench-${{ github.run_id }}
+          gh release create $T --title $T --notes bench 2>/dev/null || true
+          cp w/out/00041.jpg "cfg${{ strategy.job-index }}.jpg"
+          gh release upload $T "cfg${{ strategy.job-index }}.jpg" --clobber
