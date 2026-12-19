@@ -156,8 +156,26 @@ def render_chapter(args):
         spec["host"] = "none"
     if last:
         spec["outro"] = outro or ("Thanks for watching. See you tomorrow!" if exp else "What an adventure! See you next Saturday!")
-    want3d = (ch.get("visual") == "3d" or STYLE.get("all3d")) and os.environ.get("BLENDER")
-    if want3d:   # pass 1: timeline for Blender, then Blender renders the 3D background frames
+    phase = os.environ.get("NAVI_PHASE", "")          # "" = all in one job; "prep" / "final" = split across jobs
+    want3d = ch.get("visual") == "3d" or STYLE.get("all3d")
+    d = os.path.abspath(f"bg3d_{i}")
+    if want3d and phase == "prep":     # only write the timeline; Blender runs in parallel jobs
+        os.makedirs(d, exist_ok=True)
+        json.dump(dict(spec, dump3d=d), open(f"spec{i}.json", "w"))
+        flyrender.main(f"spec{i}.json", f"ch{i}.mp4")
+        return [], used
+    if phase == "prep":
+        return [], used
+    if want3d and phase == "final":
+        tl = os.path.join(d, "timeline.json")
+        if os.path.exists(tl):
+            n_need = len(json.load(open(tl))["frames"])
+            n_fr = len([f for f in os.listdir(d) if f.endswith(".jpg")])
+            print(f"chapter {i} 3D frames {n_fr}/{n_need}", flush=True)
+            if n_fr >= n_need:
+                spec["bg3d"] = d; used += "+3d"
+        want3d = False
+    if want3d and os.environ.get("BLENDER"):   # pass 1: timeline for Blender, then Blender renders the 3D background frames
         d = os.path.abspath(f"bg3d_{i}")
         os.makedirs(d, exist_ok=True)
         json.dump(dict(spec, dump3d=d), open(f"spec{i}.json", "w"))
@@ -188,6 +206,19 @@ def main(job_path):
     chs = job["chapters"]
     music = gdrive_download(job.get("music_id"), "music.mp3") if job.get("music_id") else None
     vparts, aparts, report = [], [], []
+    if os.environ.get("NAVI_PHASE") == "prep":
+        with mp.get_context("fork").Pool(max(1, min(len(chs), os.cpu_count() or 2))) as pool:
+            pool.map(render_chapter, [(i, ch, len(chs), topic, job.get("outro")) for i, ch in enumerate(chs, 1)])
+        step = int(os.environ.get("NAVI_3D_CHUNK", "120"))
+        chunks = []
+        for i in range(1, len(chs) + 1):
+            tl = os.path.join(f"bg3d_{i}", "timeline.json")
+            if os.path.exists(tl):
+                n = len(json.load(open(tl))["frames"])
+                chunks += [{"ch": i, "a": a, "b": min(n, a + step) - 1} for a in range(0, n, step)]
+        json.dump(chunks, open("chunks.json", "w"))
+        print("3D chunks:", len(chunks), flush=True)
+        return
     title_card("card0.mp4", kicker, topic[:70] or "Big Adventure", seconds=3.2, seed=0)
     for p in to_parts("card0.mp4", "p00"):
         (vparts if p.endswith(".mp4") else aparts).append(p)

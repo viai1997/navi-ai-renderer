@@ -1,0 +1,237 @@
+name: Render NAVI AI EXPLAINS (3D, parallel)
+
+# Make dispatches event_type "render3d" for explainer videos. Three stages:
+#   prep    - voices, storyboards, 3D timelines (no video yet) -> list of frame chunks
+#   blender - one job per chunk of 3D frames, many in parallel (free on a public repo)
+#   final   - 2D overlay over the Blender frames, title cards, music mix, Shorts, release, callback
+
+on:
+  repository_dispatch:
+    types: [render3d]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render3d-${{ github.event.client_payload.video_id }}
+  cancel-in-progress: false
+
+env:
+  FLUENT_REPO: ${{ github.workspace }}/fluent
+  NUNITO: ${{ github.workspace }}/gfonts/ofl/nunito/Nunito[wght].ttf
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      chunks: ${{ steps.c.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg librsvg2-bin > /dev/null
+          pip install --quiet pillow numpy scipy
+      - name: Cache icons and fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            fluent
+            gfonts
+          key: assets-v1
+      - name: Icon library (Microsoft Fluent Emoji, MIT) and Nunito font (OFL)
+        run: |
+          if [ ! -d fluent/.git ]; then
+            git clone --filter=blob:none --no-checkout --depth 1 https://github.com/microsoft/fluentui-emoji.git fluent
+          fi
+          git -C fluent ls-tree -r --name-only HEAD assets | grep -E '/Color/.*\.svg$' | \
+            grep -vE '_(light|medium|dark|medium-light|medium-dark)\.svg$' > fluent_color_index.txt
+          if [ ! -f "gfonts/ofl/nunito/Nunito[wght].ttf" ]; then
+            git clone --filter=blob:none --no-checkout --depth 1 https://github.com/google/fonts.git gfonts
+            cd gfonts && git sparse-checkout init --no-cone && echo '/ofl/nunito/*' > .git/info/sparse-checkout && git checkout && cd ..
+          fi
+      - name: Write job input
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          p = json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("client_payload") or {}
+          for k in ("callback", "callback_override", "cb_token"):
+              if p.get(k): print(f"::add-mask::{p[k]}")
+          json.dump(p, open("job.json", "w"))
+          print({k: v for k, v in p.items() if k not in ("callback", "callback_override", "cb_token")})
+          EOF
+      - name: Prepare (voices, storyboards, 3D timelines)
+        env:
+          NAVI_PHASE: prep
+        run: |
+          mkdir -p work && cd work
+          python3 ../render_job.py ../job.json
+      - id: c
+        name: Chunk list
+        run: echo "chunks=$(cat work/chunks.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prep
+          path: work/bg3d_*
+          retention-days: 2
+          if-no-files-found: ignore
+
+  blender:
+    needs: prep
+    if: needs.prep.outputs.chunks != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        chunk: ${{ fromJSON(needs.prep.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: prep
+          path: work
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-4.2.0
+      - name: Blender 4.2 LTS (GPL, blender.org)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3 > /dev/null
+          if [ ! -x blender/blender ]; then
+            curl -sSL https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz | tar -xJ
+            mv blender-4.2.0-linux-x64 blender
+          fi
+      - name: Render frames ${{ matrix.chunk.a }}-${{ matrix.chunk.b }} of chapter ${{ matrix.chunk.ch }}
+        run: |
+          D=$PWD/work/bg3d_${{ matrix.chunk.ch }}
+          # the timeline stores absolute icon paths from the prep job; point them here
+          sed -i "s#/home/runner/work/[^\"]*/bg3d_${{ matrix.chunk.ch }}/#$D/#g" $D/timeline.json
+          mkdir -p out
+          T0=$(date +%s)
+          ./blender/blender -b --factory-startup -noaudio -P scene3d.py -- $D/timeline.json $PWD/out ${{ matrix.chunk.a }} ${{ matrix.chunk.b }} | \
+            grep -E "scene3d|Saved|Error|error" | tail -n 40
+          N=$(ls out/*.jpg | wc -l); T1=$(date +%s)
+          echo "frames: $N in $((T1-T0)) s"
+          test "$N" -eq $(( ${{ matrix.chunk.b }} - ${{ matrix.chunk.a }} + 1 ))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.chunk.ch }}-${{ matrix.chunk.a }}
+          path: out/*.jpg
+          retention-days: 2
+
+  final:
+    needs: [prep, blender]
+    if: always() && needs.prep.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg librsvg2-bin > /dev/null
+          pip install --quiet pillow numpy scipy
+      - name: Cache icons and fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            fluent
+            gfonts
+          key: assets-v1
+      - name: Icon library (Microsoft Fluent Emoji, MIT) and Nunito font (OFL)
+        run: |
+          if [ ! -d fluent/.git ]; then
+            git clone --filter=blob:none --no-checkout --depth 1 https://github.com/microsoft/fluentui-emoji.git fluent
+          fi
+          git -C fluent ls-tree -r --name-only HEAD assets | grep -E '/Color/.*\.svg$' | \
+            grep -vE '_(light|medium|dark|medium-light|medium-dark)\.svg$' > fluent_color_index.txt
+          if [ ! -f "gfonts/ofl/nunito/Nunito[wght].ttf" ]; then
+            git clone --filter=blob:none --no-checkout --depth 1 https://github.com/google/fonts.git gfonts
+            cd gfonts && git sparse-checkout init --no-cone && echo '/ofl/nunito/*' > .git/info/sparse-checkout && git checkout && cd ..
+          fi
+      - name: Write job input
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          p = json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("client_payload") or {}
+          for k in ("callback", "callback_override", "cb_token"):
+              if p.get(k): print(f"::add-mask::{p[k]}")
+          json.dump(p, open("job.json", "w"))
+          print({k: v for k, v in p.items() if k not in ("callback", "callback_override", "cb_token")})
+          EOF
+      - uses: actions/download-artifact@v4
+        with:
+          name: prep
+          path: work
+      - name: Gather 3D frames
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames
+      - name: Put frames into each chapter folder
+        run: |
+          for d in frames/frames-*; do
+            [ -d "$d" ] || continue
+            ch=$(basename $d | cut -d- -f2)
+            mkdir -p work/bg3d_$ch && mv $d/*.jpg work/bg3d_$ch/
+          done
+          ls work | head; for d in work/bg3d_*; do echo "$d $(ls $d/*.jpg 2>/dev/null | wc -l) frames"; done
+      - name: Render (2D overlay on 3D frames)
+        env:
+          NAVI_PHASE: final
+        run: |
+          cd work
+          python3 ../render_job.py ../job.json
+      - name: Publish video as a release asset
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VID=$(python3 -c "import json;print(json.load(open('job.json')).get('video_id','video'))")
+          TAG="video-${VID}-${{ github.run_id }}"
+          cp work/out.mp4 "${VID}.mp4"
+          FILES="${VID}.mp4"
+          for s in work/short*.mp4; do [ -f "$s" ] && cp "$s" "${VID}-$(basename $s)" && FILES="$FILES ${VID}-$(basename $s)"; done
+          gh release create "$TAG" $FILES --title "$VID" --notes "Rendered by Actions run ${{ github.run_id }}"
+          ASSET_API=$(gh api repos/${{ github.repository }}/releases/tags/$TAG --jq ".assets[] | select(.name==\"${VID}.mp4\") | .url")
+          SHORTS_API=$(gh api repos/${{ github.repository }}/releases/tags/$TAG --jq '[.assets[] | select(.name|test("-short[0-9]+\\.mp4$")) | .url] | sort | join(" ")')
+          echo "asset_api=$ASSET_API" >> "$GITHUB_OUTPUT"
+          echo "shorts_api=$SHORTS_API" >> "$GITHUB_OUTPUT"
+      - name: Tell Make the video is ready
+        if: always()
+        env:
+          ASSET_API: ${{ steps.rel.outputs.asset_api }}
+          SHORTS_API: ${{ steps.rel.outputs.shorts_api }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$ASSET_API" ]; then
+            export DOWNLOAD_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET_API")
+          fi
+          SU=""
+          for a in $SHORTS_API; do
+            SU="$SU $(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$a")"
+          done
+          export SHORT_URLS="$SU"
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          p = json.load(open("job.json"))
+          res = {}
+          try: res = json.load(open("work/job_result.json"))
+          except Exception: pass
+          dl = os.environ.get("DOWNLOAD_URL", "")
+          su = os.environ.get("SHORT_URLS", "").split() + ["", ""]
+          body = {"row": p.get("row"), "video_id": p.get("video_id"), "download_url": dl,
+                  "status": "ok" if dl.startswith("https://") else "failed", "plan": res.get("plan"),
+                  "duration": res.get("duration"), "run": os.environ.get("GITHUB_RUN_ID"),
+                  "short1_url": su[0], "short2_url": su[1], "token": p.get("cb_token", "")}
+          url = p.get("callback_override") or p.get("callback")
+          print({k: v for k, v in body.items() if k not in ("download_url", "token", "short1_url", "short2_url")})
+          if url:
+              req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+              print(urllib.request.urlopen(req, timeout=60).read()[:200])
+          EOF
