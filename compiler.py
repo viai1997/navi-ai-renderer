@@ -95,7 +95,8 @@ def compile_story(plan, voice=None, music=None, seconds=50):
     obj_props, fg_props = [], []
     for oid, o in objs.items():
         p = obj_prop(o)
-        p.update({"from": first[oid], "to": last[oid], "animate": True, "in": 0.32, "pop": 0.12})
+        p.update({"from": first[oid], "to": last[oid], "animate": True, "in": 0.32, "pop": 0.12,
+                  "oid": oid, "kind": o.get("kind", "icon"), "size": o.get("size", 150)})
         if o.get("kind") == "rainbow":
             p["prog"] = [[0.32, 0], [0.85, 1]]; p["animate"] = False
         (fg_props if o.get("front") else obj_props).append(p)
@@ -169,7 +170,7 @@ def compile_story(plan, voice=None, music=None, seconds=50):
         prev_cam, prev_js = cam, js
 
     return {"topic": plan.get("topic", ""), "seconds": seconds, "voice": voice, "music": music,
-            "sky": env["sky"], "alt": env.get("alt", False),
+            "env3d": plan.get("env", "sunny") if plan.get("env") in ENV else "sunny", "sky": env["sky"], "alt": env.get("alt", False),
             "outro": plan.get("outro", "You cracked the case! See you tomorrow!"), "global": G, "beats": out_beats}
 
 

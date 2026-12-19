@@ -8,7 +8,7 @@ job.json = {"video_id": "SPECIAL-20261219", "topic": "...", "music_id": "<drive 
 Each chapter is compiled with the wide storyboard compiler and rendered by flyrender; a title card
 opens the video and every chapter; one music bed (ducked under the voice) runs across the whole video.
 """
-import json, math, os, random, re, subprocess, sys
+import json, math, os, random, re, subprocess, sys, time
 import multiprocessing as mp
 os.environ["NAVI_FORMAT"] = "wide"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -156,6 +156,23 @@ def render_chapter(args):
         spec["host"] = "none"
     if last:
         spec["outro"] = outro or ("Thanks for watching. See you tomorrow!" if exp else "What an adventure! See you next Saturday!")
+    want3d = (ch.get("visual") == "3d" or STYLE.get("all3d")) and os.environ.get("BLENDER")
+    if want3d:   # pass 1: timeline for Blender, then Blender renders the 3D background frames
+        d = os.path.abspath(f"bg3d_{i}")
+        os.makedirs(d, exist_ok=True)
+        json.dump(dict(spec, dump3d=d), open(f"spec{i}.json", "w"))
+        flyrender.main(f"spec{i}.json", f"ch{i}.mp4")
+        t0 = time.time()
+        r = subprocess.run([os.environ["BLENDER"], "-b", "--factory-startup", "-noaudio", "-P",
+                            os.path.join(HERE, "scene3d.py"), "--", os.path.join(d, "timeline.json"), d],
+                           capture_output=True, text=True)
+        n_fr = len([f for f in os.listdir(d) if f.endswith(".jpg")])
+        n_need = len(json.load(open(os.path.join(d, "timeline.json")))["frames"])
+        print(f"chapter {i} blender: rc={r.returncode} frames {n_fr}/{n_need} in {time.time() - t0:.0f}s", flush=True)
+        if r.returncode == 0 and n_fr >= n_need:
+            spec["bg3d"] = d; used += "+3d"
+        else:
+            print("blender failed, chapter falls back to 2D:", (r.stdout + r.stderr)[-1500:], flush=True)
     json.dump(spec, open(f"spec{i}.json", "w"))
     flyrender.main(f"spec{i}.json", f"ch{i}.mp4")
     return to_parts(f"ch{i}.mp4", f"p{i:02d}b"), used
@@ -165,6 +182,7 @@ def main(job_path):
     from render_job import gdrive_download
     job = json.load(open(job_path))
     STYLE["style"] = job.get("style", "jinny")
+    STYLE["all3d"] = bool(job.get("all3d"))
     kicker = "NAVI AI EXPLAINS" if STYLE["style"] == "explainer" else "JINNY SPECIAL"
     vid, topic = job.get("video_id", "special"), job.get("topic", "")
     chs = job["chapters"]

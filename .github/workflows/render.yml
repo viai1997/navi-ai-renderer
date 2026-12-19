@@ -20,7 +20,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -52,6 +52,24 @@ jobs:
             git clone --filter=blob:none --no-checkout --depth 1 https://github.com/google/fonts.git gfonts
             cd gfonts && git sparse-checkout init --no-cone && echo '/ofl/nunito/*' > .git/info/sparse-checkout && git checkout && cd ..
           fi
+
+      - name: Cache Blender (3D explainer chapters)
+        if: contains(github.event.client_payload.video_id, 'EXPLAIN')
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-4.2.0
+
+      - name: Blender 4.2 LTS (GPL, blender.org)
+        if: contains(github.event.client_payload.video_id, 'EXPLAIN')
+        run: |
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3 > /dev/null
+          if [ ! -x blender/blender ]; then
+            curl -sSL https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz | tar -xJ
+            mv blender-4.2.0-linux-x64 blender
+          fi
+          ./blender/blender --version | head -1
+          echo "BLENDER=$PWD/blender/blender" >> "$GITHUB_ENV"
 
       - name: Write job input
         env:

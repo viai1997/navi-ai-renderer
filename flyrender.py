@@ -21,6 +21,43 @@ SKY_LOW = ((104, 178, 240), (196, 236, 250))
 SKY_HIGH = ((40, 90, 190), (130, 190, 245))
 
 
+KEEP2D = ("rainbow", "prism", "rain", "snowfall", "bubbles_bg")   # drawn over Blender frames; all else is 3D
+
+
+def dump_3d(spec, beats, gprops, nframes, lead, beat_at):
+    """Per-frame camera (cx, cy, zoom) and object scale (0 = hidden) for scene3d.py."""
+    from world import SW as _SW, SH as _SH
+    objs, oids = [], []
+    for p in gprops:
+        if p.get("oid") and p["type"] not in KEEP2D:
+            o = {k: p.get(k) for k in ("oid", "type", "kind", "name", "x", "y", "r", "s", "size", "col", "light", "dark")}
+            if p["type"] == "icon":
+                os.makedirs(os.path.join(spec["dump3d"], "icons"), exist_ok=True)
+                ip = os.path.join(spec["dump3d"], "icons", p["oid"] + ".png")
+                A.icon(p["name"], 512, outline=0).save(ip)
+                o["png"] = ip
+            objs.append(o); oids.append(p)
+    frames = []
+    for fno in range(nframes):
+        tt = fno / FPS
+        bi = beat_at(tt); b = beats[bi]
+        u = max(0.0, min(1.0, (tt - b["t0"]) / (b["t1"] - b["t0"]))) if tt >= lead else 0.0
+        cx, cy, z = track(b["cam"], u, cam=True)
+        sc = []
+        for p in oids:
+            if not (p.get("from", 0) <= bi <= p.get("to", 99)):
+                sc.append(0.0); continue
+            uu = 1.0 if p.get("from", 0) < bi else u
+            a_in = p.get("in", 0.0)
+            if uu < a_in:
+                sc.append(0.0); continue
+            sc.append(round(min(1.0, back_out((uu - a_in) / max(0.02, p.get("pop", 0.08)), 1.6)) if p.get("animate", True) else 1.0, 3))
+        frames.append([round(cx, 3), round(cy, 3), round(z * A.ZK, 5), sc])
+    json.dump({"env": spec.get("env3d", "space"), "sky": spec.get("sky"), "sw": _SW, "sh": _SH, "vw": VW, "vh": VH,
+               "fps": FPS, "objects": objs, "frames": frames}, open(os.path.join(spec["dump3d"], "timeline.json"), "w"))
+    print("3D timeline:", nframes, "frames,", len(objs), "objects", flush=True)
+
+
 def main(spec_path, out_path):
     spec = json.load(open(spec_path))
     beats = spec["beats"]
@@ -103,6 +140,13 @@ def main(spec_path, out_path):
             if b["t0"] <= tt < b["t1"]: return i
         return len(beats) - 1 if tt >= beats[-1]["t0"] else 0
 
+    if spec.get("dump3d"):   # pass 1 of a 3D chapter: write camera + object timeline for Blender, no video
+        ff.stdin.close(); ff.wait()
+        if os.path.exists(frames_path):
+            os.remove(frames_path)
+        dump_3d(spec, beats, gprops, nframes, lead, beat_at)
+        return
+    bg3d = spec.get("bg3d")  # pass 2: Blender frames replace the sky and the 3D objects
     prev_scr = None
     trail = []
     for fno in range(nframes):
@@ -122,9 +166,16 @@ def main(spec_path, out_path):
         alt = max(0.0, min(1.0, (-cy + 200) / 1200)) if spec.get("alt", "sky" not in spec) else 0.0
         top = tuple(int(lerp(a_, b_, alt)) for a_, b_ in zip(base[0], SKY_HIGH[0]))
         bot = tuple(int(lerp(a_, b_, alt)) for a_, b_ in zip(base[1], SKY_HIGH[1]))
-        frame = Image.new("RGBA", (VW, VH), (0, 0, 0, 255))
-        world.sky(frame, top, bot)
+        if bg3d:
+            frame = Image.open(os.path.join(bg3d, f"{fno:05d}.jpg")).convert("RGBA")
+            if frame.size != (VW, VH):
+                frame = frame.resize((VW, VH), Image.BICUBIC)
+        else:
+            frame = Image.new("RGBA", (VW, VH), (0, 0, 0, 255))
+            world.sky(frame, top, bot)
         for p in gprops:
+            if bg3d and p["type"] not in KEEP2D:
+                continue
             if p.get("from", 0) <= bi <= p.get("to", 99):
                 q = dict(p); q.setdefault("animate", False)
                 world.draw(frame, cam, q, tt, 1.0 if q.get("from", 0) < bi else u, bt)
