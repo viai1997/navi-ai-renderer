@@ -286,8 +286,11 @@ def bh(o, x, y, r):
     bpy.context.collection.objects.link(root)
     root.location = W(x, y)
     rs = r * 0.36
-    m, _ = mat("bh_shadow", color=(0, 0, 0), rough=1.0)
-    sphere("bhs", (0, 0, 0), rs, m).parent = root
+    m = bpy.data.materials.new("bh_shadow"); m.use_nodes = True
+    nt = m.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"])
+    blk = nt.nodes.new("ShaderNodeEmission"); blk.inputs["Strength"].default_value = 0.0
+    nt.links.new(blk.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+    sphere("bhs", (0, 0, 0), rs, m).parent = root      # pure black: no light escapes
     hot, warm = (1.0, 0.93, 0.78), (1.0, 0.42, 0.08)
     # front disk: a thin annulus, tilted 12 degrees from edge-on
     N = 160
@@ -301,11 +304,11 @@ def bh(o, x, y, r):
     d.rotation_euler = (math.radians(12), 0, math.radians(-6))
     d.parent = root
     # lensed far side of the disk: a ring facing the camera hugging the shadow
-    bpy.ops.mesh.primitive_torus_add(major_radius=rs * 1.32, minor_radius=rs * 0.22, major_segments=128, minor_segments=16)
+    bpy.ops.mesh.primitive_torus_add(major_radius=rs * 1.22, minor_radius=rs * 0.13, major_segments=128, minor_segments=16)
     h = bpy.context.object
     h.rotation_euler = (math.radians(90), 0, 0)
     h.scale = (1.0, 1.0, 0.35)
-    h.data.materials.append(disk_mat("halo", hot, warm, 5.0, rs * 1.1, rs * 1.6))
+    h.data.materials.append(disk_mat("halo", hot, warm, 4.0, rs * 1.05, rs * 1.45))
     bpy.ops.object.shade_smooth()
     h.parent = root
     rm, _ = mat("ring", emit=(1.0, 0.9, 0.7), strength=12.0, color=(0, 0, 0))
