@@ -323,7 +323,10 @@ class Film:
                         continue
                     q = (ph % 1) * per
                     vx, vy = f.get("dir", -1) * (160 + 420 * r[2]), -(520 + 520 * r[3])
-                    x, y = P(f["x"] + (r[4] - .5) * 70 + vx * q, f["y"] + vy * q + 1500 * q * q)
+                    wy = f["y"] + vy * q + 1500 * q * q
+                    if wy > stage.G + 4:
+                        continue
+                    x, y = P(f["x"] + (r[4] - .5) * 70 + vx * q, wy)
                     rr = (5 + 12 * r[5]) * z
                     cv2.circle(fr, (int(x), int(y)), int(rr + 2), (24, 34, 52), -1, cv2.LINE_AA)
                     cv2.circle(fr, (int(x), int(y)), int(rr), [(51, 79, 122), (63, 101, 149), (39, 60, 95)][i % 3], -1, cv2.LINE_AA)
@@ -392,8 +395,8 @@ class Film:
             if a.get("z") == "ui":
                 s.actor(fr, a, t, cam)
         for (a, b, sp) in s.caps:
-            if a - .04 <= t < b + (.12 if b > s.dur - 2 else 0):
-                q = back((t - a + .04) / .16, 1.6); y = s.job.get("cap_y", 330)
+            if a <= t < b + (.12 if b > s.dur - 2 else 0):
+                q = back((t - a + .05) / .16, 1.6); y = s.job.get("cap_y", 330)
                 for r in sp:
                     k = .72 + .28 * q
                     im = cv2.resize(r, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
