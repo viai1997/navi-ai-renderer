@@ -4,7 +4,7 @@ from diffusers import LTXConditionPipeline, LTXVideoTransformer3DModel, Autoenco
 from diffusers.pipelines.ltx.pipeline_ltx_condition import LTXVideoCondition
 from diffusers.utils import export_to_video, load_image
 from huggingface_hub import hf_hub_download, list_repo_files
-img, prompt, out, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+img, prompt, out, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]); seed = int(sys.argv[5]) if len(sys.argv) > 5 else 7
 fs = [f for f in list_repo_files("Lightricks/LTX-Video") if "2b" in f and "distilled" in f and "fp8" not in f and f.endswith(".safetensors")]; print(fs, flush=True)
 ck = hf_hub_download("Lightricks/LTX-Video", sorted(fs)[-1])
 B = "Lightricks/LTX-Video-0.9.5"
@@ -17,5 +17,5 @@ va = AutoencoderKLLTXVideo.from_single_file(ck, config=B, subfolder="vae", torch
 p = LTXConditionPipeline.from_pretrained(B, transformer=tr, vae=va, text_encoder=None, tokenizer=None, torch_dtype=torch.float32)
 t = time.time()
 v = p(conditions=[LTXVideoCondition(image=load_image(img).resize((480, 832)), frame_index=0)], prompt_embeds=pe, prompt_attention_mask=pm, width=480, height=832, num_frames=n,
-      timesteps=[1000, 993, 987, 981, 975, 909, 725, 421], guidance_scale=1.0, decode_timestep=.05, decode_noise_scale=.025, image_cond_noise_scale=.025, generator=torch.Generator("cpu").manual_seed(7)).frames[0]
-print("video", round(time.time() - t), "s", flush=True); export_to_video(v, out, fps=24)
+      timesteps=[1000, 993, 987, 981, 975, 909, 725, 421], guidance_scale=1.0, decode_timestep=.05, decode_noise_scale=.025, image_cond_noise_scale=.025, generator=torch.Generator("cpu").manual_seed(seed)).frames[0]
+print("video", round(time.time() - t), "s", flush=True); export_to_video(v, out, fps=24, quality=9)

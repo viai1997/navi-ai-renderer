@@ -25,7 +25,7 @@ jobs:
           mkdir out
       - name: Animate
         run: |
-          set -- ${{ matrix.r }}; M=$1; K=$2
+          set -- ${{ matrix.r }}; M=$1; K=$2; SEED=${3:-7}
           P=$(python3 -c "import json;print(json.load(open('jobs/flat/i2v_test.json'))['$K'])")
           if [ $M = wan ]; then
             pip install --quiet huggingface_hub
@@ -45,14 +45,14 @@ jobs:
           g("city96/umt5-xxl-encoder-gguf", ["Q5_K_M", "Q4_K_M"], "t5.gguf")
           E
             python3 dl.py
-            date; time $SD -M vid_gen --diffusion-model dit.gguf --vae vae.safetensors --t5xxl t5.gguf -p "$P" -i jobs/flat/key/$K.png -W 480 -H 832 --video-frames ${{ inputs.frames }} --steps ${{ inputs.steps }} --cfg-scale 1.0 --sampling-method euler --flow-shift 5.0 --fps 24 --diffusion-fa --vae-tiling -t 4 -s 7 -o out/raw.avi 2>&1 | tr '\r' '\n' | grep -vE "^\s*\|" | tail -60
-            ls -la out; F=$(ls out/raw* | head -1); ffmpeg -v error -y -i "$F" -c:v libx264 -crf 16 -pix_fmt yuv420p out/$M-$K.mp4; rm -f out/raw*
+            date; time $SD -M vid_gen --diffusion-model dit.gguf --vae vae.safetensors --t5xxl t5.gguf -p "$P" -i jobs/flat/key/$K.png -W 480 -H 832 --video-frames ${{ inputs.frames }} --steps ${{ inputs.steps }} --cfg-scale 1.0 --sampling-method euler --flow-shift 5.0 --fps 24 --diffusion-fa --vae-tiling -t 4 -s $SEED -o out/raw.avi 2>&1 | tr '\r' '\n' | grep -vE "^\s*\|" | tail -60
+            ls -la out; F=$(ls out/raw* | head -1); ffmpeg -v error -y -i "$F" -c:v libx264 -crf 16 -pix_fmt yuv420p out/$M-$K-s$SEED.mp4; rm -f out/raw*
           else
             pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
             pip install --quiet "diffusers<0.37" "transformers<4.57" accelerate safetensors sentencepiece imageio imageio-ffmpeg protobuf
-            python3 flat/i2v_ltx.py jobs/flat/key/$K.png "$P" out/$M-$K.mp4 97
+            python3 flat/i2v_ltx.py jobs/flat/key/$K.png "$P" out/$M-$K-s$SEED.mp4 ${{ inputs.frames }} $SEED
           fi
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           T=i2v-${{ github.run_id }}; gh release create $T --prerelease --title $T --notes "image-to-video test" 2>/dev/null || sleep 4
-          gh release upload $T out/*.mp4 --clobber
+          for i in 1 2 3 4 5; do gh release upload $T out/*.mp4 --clobber && break; sleep $((RANDOM % 20 + 5)); done
