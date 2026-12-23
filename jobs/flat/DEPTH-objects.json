@@ -1,0 +1,90 @@
+{
+ "voice": "x",
+ "lines": [],
+ "style": "2D cartoon animation asset from a classic hand-drawn family film, {p}, clean ink outlines, soft cel shading, rich storybook colours, isolated on a plain solid white background, complete object, centered, nothing else in the picture, no ground, no shadow, no text",
+ "art": [
+  {
+   "id": "elside",
+   "prompt": "adorable chubby cartoon baby elephant, oversized round head, huge sparkling dark cartoon eyes, pink cheeks, short trunk, small smile, small hair tuft, smooth simple grey skin, pink inner ears, no tusks, four short stubby legs on the ground, walking, side view facing right, full body",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "id": "elfront",
+   "prompt": "adorable chubby cartoon baby elephant, oversized round head, huge sparkling dark cartoon eyes, pink cheeks, short trunk, small smile, small hair tuft, smooth simple grey skin, pink inner ears, no tusks, four short stubby legs on the ground, standing on all fours, three-quarter front view, both big ears spread wide, full body",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "trunk",
+   "prompt": "storybook painted, one huge old banyan tree trunk with thick roots and green leafy branches, full tree",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": "tall",
+   "prompt": "storybook painted, one tall slender forest tree with green leaves, full tree from roots to crown",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": "bough",
+   "prompt": "storybook painted, one long leafy tree branch with orange-red blossoms, horizontal, seen from below",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": "fern",
+   "prompt": "storybook painted, one large lush green fern bush",
+   "seeds": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "flowers",
+   "prompt": "storybook painted, one cluster of tall wild pink and orange flowers with green leaves",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": "grass",
+   "prompt": "storybook painted, one wide tuft of tall green grass blades",
+   "seeds": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "rock",
+   "prompt": "storybook painted, one large mossy boulder with small ferns",
+   "seeds": [
+    1,
+    2
+   ]
+  }
+ ]
+}

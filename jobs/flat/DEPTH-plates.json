@@ -1,0 +1,32 @@
+{
+ "scenes": true,
+ "art_size": [
+  1024,
+  1024
+ ],
+ "voice": "x",
+ "lines": [],
+ "style": "hand-painted gouache background painting from a classic animated family film, {p}, golden morning light, soft painterly brushwork, no animals, no people, no text",
+ "art": [
+  {
+   "id": "far",
+   "prompt": "distant misty blue-green forested hills under a glowing golden sunrise sky, low horizon, open empty view, no trees in front",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "mid",
+   "prompt": "empty wide forest clearing with a sunlit grassy earth path, misty distant trees in soft light behind, open middle, eye level",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ ]
+}
