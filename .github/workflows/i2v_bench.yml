@@ -1,0 +1,58 @@
+name: Image-to-video test (free, CPU)
+on:
+  workflow_dispatch:
+    inputs:
+      runs: {default: '["wan fox_walk","wan fox_dig","wan rabbit_hop","wan mother_nest","ltx fox_walk","ltx rabbit_hop"]'}
+      steps: {default: "4"}
+      frames: {default: "81"}
+permissions:
+  contents: write
+jobs:
+  i2v:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: {r: "${{ fromJSON(inputs.runs) }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup
+        run: |
+          lscpu | grep -E "Model name|^CPU\(s\)"; free -g | head -2; df -h / | tail -1
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo fallocate -l 12G /swp && sudo chmod 600 /swp && sudo mkswap /swp >/dev/null && sudo swapon /swp
+          mkdir out
+      - name: Animate
+        run: |
+          set -- ${{ matrix.r }}; M=$1; K=$2
+          P=$(python3 -c "import json;print(json.load(open('jobs/flat/i2v_test.json'))['$K'])")
+          if [ $M = wan ]; then
+            pip install --quiet huggingface_hub
+            (git clone -q --recursive --depth 1 https://github.com/leejet/stable-diffusion.cpp sdc && cmake -S sdc -B sdc/build -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build sdc/build -j4 --config Release > build.log 2>&1) || tail -20 build.log
+            ls sdc/build/bin; SD=$(ls sdc/build/bin/sd-cli sdc/build/bin/sd 2>/dev/null | head -1)
+            cat > dl.py <<'E'
+          from huggingface_hub import hf_hub_download as d, list_repo_files as l
+          import shutil
+          def g(r, keys, o):
+              fs = [f for f in l(r) if f.endswith((".gguf", ".safetensors"))]; print(r, fs)
+              for k in keys:
+                  m = [f for f in fs if k.lower() in f.lower()]
+                  if m: print("use", m[0]); shutil.move(__import__("os").path.realpath(d(r, m[0])), o); return
+              raise SystemExit("no file")
+          g("hum-ma/Wan2.2-TI2V-5B-Turbo-GGUF", ["Q5_K_M", "Q5_K_S", "Q6_K", "Q4_K"], "dit.gguf")
+          g("QuantStack/Wan2.2-TI2V-5B-GGUF", ["VAE"], "vae.safetensors")
+          g("city96/umt5-xxl-encoder-gguf", ["Q5_K_M", "Q4_K_M"], "t5.gguf")
+          E
+            python3 dl.py
+            date; time $SD -M vid_gen --diffusion-model dit.gguf --vae vae.safetensors --t5xxl t5.gguf -p "$P" -i jobs/flat/key/$K.png -W 480 -H 832 --video-frames ${{ inputs.frames }} --steps ${{ inputs.steps }} --cfg-scale 1.0 --sampling-method euler --flow-shift 5.0 --fps 24 --diffusion-fa --vae-tiling -t 4 -s 7 -o out/raw.avi 2>&1 | tr '\r' '\n' | grep -vE "^\s*\|" | tail -60
+            ls -la out; F=$(ls out/raw* | head -1); ffmpeg -v error -y -i "$F" -c:v libx264 -crf 16 -pix_fmt yuv420p out/$M-$K.mp4; rm -f out/raw*
+          else
+            pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+            pip install --quiet "diffusers<0.37" "transformers<4.57" accelerate safetensors sentencepiece imageio imageio-ffmpeg protobuf
+            python3 flat/i2v_ltx.py jobs/flat/key/$K.png "$P" out/$M-$K.mp4 97
+          fi
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          T=i2v-${{ github.run_id }}; gh release create $T --prerelease --title $T --notes "image-to-video test" 2>/dev/null || sleep 4
+          gh release upload $T out/*.mp4 --clobber
