@@ -49,15 +49,15 @@ def tone(im, gain=1., sat=1., tint=(1, 1, 1), shade=0.):
 
 class Card:
     """img: straight BGRA (or list of frames, 24 fps); h: height in metres; x: metres right; y: metres of its foot above ground"""
-    def __init__(s, img, z, x=0, y=0, h=1., flip=False, sway=0., phase=0., shadow=0., gain=1., keep=False, fps=24, start=0., vx=0., anchor=1.):
+    def __init__(s, img, z, x=0, y=0, h=1., flip=False, sway=0., phase=0., shadow=0., gain=1., keep=False, fps=24, start=0., vx=0., anchor=1., vz=0., rack=None):
         s.fr = img if isinstance(img, list) else [img]
         if flip: s.fr = [f[:, ::-1] for f in s.fr]
         s.z, s.x, s.y, s.h, s.sway, s.ph, s.sh, s.gain, s.keep, s.fps, s.start, s.vx, s.anchor = z, x, y, h, sway, phase, shadow, gain, keep, fps, start, vx, anchor
-        s.cache = {}
+        s.cache, s.vz = {}, vz
 
     def tex(s, i, br, haze, hz):
         """blurred + hazed + premultiplied texture, br = blur radius in texture px"""
-        q = round(br * 2) / 2; key = (i, q, round(haze, 2))
+        q = round(br * 2) / 2; key = (i, q, round(haze * 50))
         if key in s.cache: return s.cache[key]
         im = s.fr[i]; p = int(q * 2.2) + 3; im = premul(cv2.copyMakeBorder(im, p, p, p, p, cv2.BORDER_CONSTANT))
         if q >= .6:
@@ -77,16 +77,16 @@ def disc(im, r):
 
 class Scene:
     """sky: BGR backdrop. ground: BGR tile. cards: any order. cam(t)-> dict(x,y,z,focus,pitch) with y = eye height (m)"""
-    def __init__(s, sky, ground, cards, cam, lens, vis=70., haze_col=(170, 214, 238), sun=(.2, .16), ground_w=6., rays=.55, motes=90, seed=3, sky_scale=1.25, beams_z=9.):
+    def __init__(s, sky, ground, cards, cam, lens, vis=70., haze_col=(178, 206, 214), sun=(.2, .16), ground_w=6., rays=.55, motes=90, seed=3, sky_scale=1.25, beams_z=9.):
         s.sky, s.ground, s.cam, s.lens, s.vis, s.hz, s.sun, s.gw, s.rays, s.bz = sky, ground, cam, lens, vis, haze_col, sun, ground_w, rays, beams_z
-        s.cards = sorted(cards, key=lambda c: -c.z); s.sks = sky_scale
+        s.cards = list(cards); s.sks = sky_scale
         r = random.Random(seed); s.motes = [(r.uniform(-2.2, 2.2), r.uniform(.1, 3.4), r.uniform(1.2, 9), r.uniform(0, 6.28), r.uniform(.5, 1.2)) for _ in range(motes)]
         s.rng = np.random.default_rng(1); g = s.rng.normal(0, 1, (H + 64, W + 64)).astype(np.float32); s.grain = cv2.GaussianBlur(g, (0, 0), .7) * 1.5
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); d = np.sqrt(((xx - W / 2) / (W * .78)) ** 2 + ((yy - H * .47) / (H * .66)) ** 2)
         s.vig = cv2.merge([(1 - .5 * np.clip(d - .45, 0, 1) ** 1.6)] * 3)
         s.beam = s.make_beams(seed); x = np.arange(256) / 255.
         c = x + .16 * np.sin((x - .5) * 2 * np.pi) / 2 * 1.0                                        # gentle film S-curve
-        s.lut = np.stack([np.clip((c + (.022 * (1 - x) ** 2 - .035 * x ** 2)) * 255, 0, 255), np.clip((c + .004) * 255, 0, 255), np.clip((c - .018 * (1 - x) ** 2 + .035 * x) * 255, 0, 255)], -1).astype(np.uint8)[None]
+        s.lut = np.stack([np.clip((c + (.022 * (1 - x) ** 2 - .012 * x ** 2)) * 255, 0, 255), np.clip((c + .004) * 255, 0, 255), np.clip((c - .018 * (1 - x) ** 2 + .015 * x) * 255, 0, 255)], -1).astype(np.uint8)[None]
 
     def make_beams(s, seed):
         """soft sun shafts fanning from the sun, quarter size, two sets that drift against each other"""
@@ -117,9 +117,11 @@ class Scene:
         # backdrop: effectively infinite, moves only a hair
         sc = s.sks * max(W / s.sky.shape[1], H * .72 / s.sky.shape[0]); M = np.float32([[sc, 0, W / 2 - s.sky.shape[1] * sc / 2 - c["x"] * k / 220], [0, sc, hy - s.sky.shape[0] * sc * .80]])
         im = cv2.warpAffine(s.sky, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); b = s.lens.blur_px(200, c["focus"]) / 2
-        im = cv2.resize(cv2.GaussianBlur(cv2.resize(im, (W // 2, H // 2)), (0, 0), max(.6, b * .35)), (W, H)); s.draw_ground(im, c, hy); beamed = False
-        for q in s.cards:
-            z = q.z - c["z"]
+        im = cv2.resize(cv2.GaussianBlur(cv2.resize(im, (W // 2, H // 2)), (0, 0), max(.6, b * .35)), (W, H))
+        if s.ground is not None: s.draw_ground(im, c, hy)
+        beamed = False
+        for q in sorted(s.cards, key=lambda q: -(q.z + q.vz * t)):
+            z = q.z + q.vz * t - c["z"]
             if z < .35: continue
             if z < s.bz and not beamed: s.beams(im, t); beamed = True
             i = min(len(q.fr) - 1, max(0, int((t - q.start) * q.fps))) if len(q.fr) > 1 else 0; th, tw = q.fr[i].shape[:2]; px = k / z * q.h / th   # screen px per texture px
@@ -158,7 +160,7 @@ class Scene:
         L = cv2.resize(cv2.GaussianBlur(L, (0, 0), 1.1), (W, H)); cv2.add(im, L, im)
 
     def grade(s, im, t):
-        sm = cv2.resize(im, (W // 4, H // 4), interpolation=cv2.INTER_AREA); hi = cv2.subtract(sm, (150, 150, 150, 0)); bl = cv2.addWeighted(cv2.GaussianBlur(hi, (0, 0), 6), .55, cv2.GaussianBlur(hi, (0, 0), 28), .7, 0)
-        bl = cv2.multiply(bl, (.7, .9, 1.15, 0)); im = cv2.add(im, cv2.resize(bl, (W, H)))
+        sm = cv2.resize(im, (W // 4, H // 4), interpolation=cv2.INTER_AREA); hi = cv2.subtract(sm, (178, 178, 178, 0)); bl = cv2.addWeighted(cv2.GaussianBlur(hi, (0, 0), 6), .45, cv2.GaussianBlur(hi, (0, 0), 28), .5, 0)
+        bl = cv2.multiply(bl, (.8, .92, 1.08, 0)); im = cv2.add(im, cv2.resize(bl, (W, H)))
         im = cv2.LUT(im, s.lut); f = cv2.multiply(im.astype(np.float32), s.vig); i = int(t * FPS); ox, oy = (i * 37) % 64, (i * 23) % 64; g = s.grain[oy:oy + H, ox:ox + W]; f += cv2.merge([g, g, g]) * 1.9
         return np.clip(f, 0, 255).astype(np.uint8)
