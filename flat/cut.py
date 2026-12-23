@@ -27,7 +27,7 @@ for s in job["shots"]:
         M = np.float64([[VW / ww, 0, -x0 * VW / ww], [0, VH / hh, -y0 * VH / hh]])
         g = cv2.warpAffine(f, M, (VW, VH), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE)
         bl = cv2.GaussianBlur(g, (0, 0), 2.2); g = cv2.addWeighted(g, 1.7, bl, -.7, 0)
-        q = back((i / FPS + .05) / .18, 1.6); y = 215
+        q = back((i / FPS + .05) / .18, 1.6); y = job.get("cap_y", 1320)
         for r in sp:
             k = .72 + .28 * q; im = cv2.resize(r, None, fx=k, fy=k); over(g, im, (VW - im.shape[1]) // 2, y + (r.shape[0] - im.shape[0]) // 2); y += r.shape[0] - 26
         ff.stdin.write(g.tobytes()); n += 1
