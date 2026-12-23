@@ -38,6 +38,16 @@ class Film:
                     sp.append(E.text_sprite(r, z, c))
                 s.caps.append((a, b, sp))
 
+    def front(s, g, px, foam, z):
+        import kitchen, pot, stage
+        k = (px, foam); c = s.__dict__.setdefault("fc", {})
+        if k not in c:
+            if len(c) > 45: c.clear()
+            c[k] = pot.pm(stage.raster(kitchen.front(px=px, foam=foam), 1.0))
+        im = c[k]
+        if z != 1: im = cv2.warpAffine(im, np.float64([[z, 0, VW * (1 - z) / 2], [0, z, VH * (1 - z) * .4]]), (VW, VH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        pot.over(g, im)
+
     def frame(s, t):
         q = [x for x in s.sh if x["t0"] <= t][-1]; dt = t - q["t0"]; d = q["t1"] - q["t0"]
         if "pot" in q:
@@ -49,6 +59,9 @@ class Film:
             h, w = f.shape[:2]; cw = int(h * VW / VH); z = q.get("zoom", 1) + q.get("push", .05) * dt / d; ww, hh = cw / z, h / z; x0, y0 = (w - ww) * q.get("cx", .5), (h - hh) * q.get("cy", .4)
             g = cv2.warpAffine(f, np.float64([[VW / ww, 0, -x0 * VW / ww], [0, VH / hh, -y0 * VH / hh]]), (VW, VH), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE)
             g = cv2.addWeighted(g, 1.7, cv2.GaussianBlur(g, (0, 0), 2.2), -.7, 0)
+            if "front" in q:  # drawn counter + pan over the clip; foam rises from f0 to f1
+                r = q["front"]; u = min(1, max(0, (dt / d - r.get("start", 0)) / r.get("len", 1))); fo = r.get("f0", 0) + (r.get("f1", 0) - r.get("f0", 0)) * u
+                s.front(g, r.get("px", 330), round(fo * 40) / 40, z)
         for (a, b, sp) in s.caps:
             if a <= t < b:
                 e = E.back((t - a + .05) / .16, 1.6); y = q.get("cap_y", s.job.get("cap_y", 1330))
