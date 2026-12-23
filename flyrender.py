@@ -83,7 +83,8 @@ def main(spec_path, out_path):
     acc, bounds = 0, []
     for w in ws[:-1]:
         acc += w; bounds.append(acc / sum(ws) * vdur)
-    if rms is not None:
+    if spec.get("beat_ends"): bounds = [e - .12 for e in spec["beat_ends"][:-1]]
+    elif rms is not None:
         thr = np.percentile(rms, 35); q = rms < thr; nb = []
         for bnd in bounds:
             f = int(bnd * 30); best, bd = bnd, 1e9

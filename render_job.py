@@ -69,7 +69,8 @@ def main():
         render_long.main("long_job.json")
         return
     vid, topic, script, story = g("VIDEO_ID") or "video", g("TOPIC"), g("SCRIPT"), g("STORY")
-    voice = gdrive_download(g("VOICE_ID"), "voice.mp3")
+    free = os.path.exists("voice_free.wav")   # made by jinny_voice.py when no ElevenLabs voice was sent
+    voice = "voice_free.wav" if free else gdrive_download(g("VOICE_ID"), "voice.mp3")
     music = gdrive_download(g("MUSIC_ID"), "music.mp3")
     plan, used = None, "story"
     try:
@@ -82,6 +83,10 @@ def main():
         plan, used = fallback_plan(topic, script), "fallback"
     import compiler, flyrender
     spec = compiler.compile_story(plan, voice=voice, music=music, seconds=50)
+    if free:
+        ends = json.load(open("voice_beats.json"))["ends"]
+        if len(ends) == len(spec["beats"]): spec["beat_ends"] = ends   # exact sync: one clip per beat
+        else: print("voice beats", len(ends), "!= story beats", len(spec["beats"]))
     spec["topic"] = topic or spec.get("topic", "")
     json.dump(spec, open("spec.json", "w"))
     flyrender.main("spec.json", "out.mp4")

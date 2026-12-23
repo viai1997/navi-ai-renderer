@@ -100,6 +100,21 @@ jobs:
           print({k: (v[:60] if isinstance(v, str) else v) for k, v in p.items() if k not in ("callback", "callback_override", "cb_token")})
           EOF
 
+      - name: Is an ElevenLabs voice attached?   # empty, or the music id repeated = make the free voice here
+        id: v
+        run: python3 -c "import json;p=json.load(open('job.json'));v=p.get('voice_id') or '';print('free='+str(not p.get('long_job') and (not v or v==p.get('music_id'))).lower())" >> "$GITHUB_OUTPUT"
+
+      - name: Free Jinny voice
+        if: steps.v.outputs.free == 'true'
+        run: |
+          mkdir -p work && cd work
+          pip install --quiet kokoro-onnx soundfile
+          python3 ../jinny_voice.py ref af_heart 4
+          python3.11 -m venv v311 2>/dev/null || { pip install --quiet uv && uv venv --quiet --seed --python 3.11 v311; }
+          ./v311/bin/pip install --quiet torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          ./v311/bin/pip install --quiet chatterbox-tts faster-whisper soundfile "setuptools<81"
+          ./v311/bin/python ../jinny_voice.py say ../job.json
+
       - name: Render
         env:
           FLUENT_REPO: ${{ github.workspace }}/fluent

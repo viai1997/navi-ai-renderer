@@ -1,0 +1,32 @@
+name: Jinny free voice audition
+on:
+  workflow_dispatch:
+    inputs:
+      job: {default: "jobs/JINNY-VOICETEST.json"}
+      voices: {default: '["af_heart 4","af_bella 4","af_sky 3","hf_alpha 3"]'}
+      beats: {default: "7"}
+permissions:
+  contents: write
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(inputs.voices) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install --quiet kokoro-onnx soundfile
+          python3 jinny_voice.py ref ${{ matrix.v }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: |
+          pip install --quiet torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet chatterbox-tts faster-whisper soundfile "setuptools<81"
+      - run: python3 jinny_voice.py say ${{ inputs.job }} ${{ inputs.beats }}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          T=voice-${{ github.run_id }}; N=$(echo "${{ matrix.v }}" | tr ' ' '_'); mv voice_free.wav $N.wav
+          for i in 1 2 3 4; do gh release view $T >/dev/null 2>&1 || gh release create $T --prerelease --title $T --notes "voice" || true; gh release upload $T $N.wav --clobber && break; sleep $((RANDOM % 15 + 5)); done
