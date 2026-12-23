@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - run: |
-          pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet "transformers<4.57" opencv-python-headless pillow
           pip install --quiet --no-deps simple-lama-inpainting && pip install --quiet fire
           mkdir out; for p in ${{ inputs.plates }}; do python3 flat/slices.py jobs/flat/plate/$p.jpg out/$p ${{ inputs.layers }}; done; ls -la out
