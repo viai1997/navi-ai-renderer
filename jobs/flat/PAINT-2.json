@@ -1,0 +1,56 @@
+{
+ "scenes": true,
+ "art_size": [
+  768,
+  1344
+ ],
+ "voice": "x",
+ "lines": [],
+ "style": "2D cartoon animation still from a classic hand-drawn family film, {p}, clean ink outlines, flat soft cel shaded character, painted gouache forest background, glowing sunlight, storybook colours, vertical composition",
+ "art": [
+  {
+   "id": "cwalk",
+   "prompt": "adorable tiny chubby cartoon baby elephant, oversized round head, huge sparkling cartoon eyes, short little trunk, small smile, short stubby legs, smooth simple blue-grey skin, pink inner ears, trotting under a tree with orange-red blossoms, yellow butterfly, side view, full body",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "cflap",
+   "prompt": "adorable tiny chubby cartoon baby elephant, oversized round head, huge sparkling cartoon eyes, short little trunk, small smile, short stubby legs, smooth simple blue-grey skin, pink inner ears, sitting in a sunny forest clearing, both big ears spread wide, front view, full body",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "chot",
+   "prompt": "adorable tiny chubby cartoon baby elephant, oversized round head, huge sparkling cartoon eyes, short little trunk, small smile, short stubby legs, smooth simple blue-grey skin, pink inner ears, tired and sweating in dry golden grass under a blazing sun, full body",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "csplash",
+   "prompt": "adorable tiny chubby cartoon baby elephant, oversized round head, huge sparkling cartoon eyes, short little trunk, small smile, short stubby legs, smooth simple blue-grey skin, pink inner ears, playing in a forest stream, spraying water up from its trunk, happy, full body",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ ]
+}
