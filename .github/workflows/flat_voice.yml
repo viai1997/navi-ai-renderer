@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       job: {default: "jobs/flat/FLAT-TEST2.json"}
+      voices: {default: '["default 0.7 0.35 3 cb_house"]', description: "JSON list: reference exaggeration cfg takes name"}
 permissions:
   contents: write
 jobs:
@@ -12,13 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: ["am_michael 0.75 0.35 3 cb_michael", "am_fenrir 0.7 0.35 3 cb_fenrir", "af_heart 0.75 0.35 3 cb_heart"]
+        v: ${{ fromJSON(inputs.voices) }}
     steps:
       - uses: actions/checkout@v4
       - run: |
           pip install --quiet kokoro-onnx soundfile
           set -- ${{ matrix.v }}
-          python3 flat/voice_ref.py $1
+          [ "$1" = default ] || python3 flat/voice_ref.py $1
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - run: |
