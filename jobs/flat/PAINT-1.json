@@ -1,0 +1,62 @@
+{
+ "scenes": true,
+ "art_size": [
+  768,
+  1344
+ ],
+ "voice": "x",
+ "lines": [],
+ "style": "traditional hand-painted animated feature film still, {p}, lush gouache background painting, soft glowing sunlight, dreamy painterly depth, expressive original animal character with clean ink lines and smooth soft cel shading, rich storybook colours, vertical composition, no text, no watermark",
+ "art": [
+  {
+   "id": "walk",
+   "prompt": "one cute baby Asian elephant calf with rosy inner ears and big gentle eyes, walking happily through an Indian forest under a flowering tree with orange-red blossoms, full body, side view, yellow butterfly in the air",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "flap",
+   "prompt": "one cute baby Asian elephant calf with rosy inner ears and big gentle eyes, standing in a sunny forest clearing with both large ears spread wide open, full body, front view",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "hot",
+   "prompt": "one cute baby Asian elephant calf with rosy inner ears and big gentle eyes, tired in the hot sun on dry golden grass, blazing sun above, full body, three-quarter view",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "mother",
+   "prompt": "one cute baby Asian elephant calf with rosy inner ears and big gentle eyes, standing beside its tall gentle mother elephant under a huge banyan tree, green shade, full bodies",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "splash",
+   "prompt": "one cute baby Asian elephant calf with rosy inner ears and big gentle eyes, playing in a forest stream, spraying water from its trunk, sparkling droplets, full body, side view",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ ]
+}

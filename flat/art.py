@@ -16,7 +16,7 @@ STYLE = ("flat vector illustration of {p}, clean bold shapes, thin dark outline,
 SCENE = ("flat vector illustration, {p}, clean bold shapes, thin dark outlines, soft two-tone cel shading, rich warm colours, "
          "polished 2D animation film still, vertical composition, no text, no watermark")
 W, H = job.get("art_size", [1024, 1024]); scene = job.get("scenes", False)
-todo = [(a["id"], s, (SCENE if scene else STYLE).format(p=a["prompt"])) for a in job["art"] for s in a["seeds"]][shard::n]
+todo = [(a["id"], s, (job.get('style') or (SCENE if scene else STYLE)).format(p=a["prompt"])) for a in job["art"] for s in a["seeds"]][shard::n]
 B = "stabilityai/stable-diffusion-xl-base-1.0"
 T = torch.float32
 pipe = StableDiffusionXLPipeline.from_pretrained(B, unet=None, vae=None, torch_dtype=T, variant="fp16", use_safetensors=True)
