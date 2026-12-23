@@ -277,6 +277,7 @@
   {
    "img": "tree",
    "z": "behind",
+   "mode": "sway",
    "pop": false,
    "on": [
     [
@@ -296,6 +297,7 @@
   {
    "img": "bush",
    "z": "behind",
+   "mode": "sway",
    "pop": false,
    "on": [
     [
@@ -315,6 +317,7 @@
   {
    "img": "tree",
    "z": "behind",
+   "mode": "sway",
    "pop": false,
    "on": [
     [
@@ -334,6 +337,7 @@
   {
    "img": "bush",
    "z": "behind",
+   "mode": "sway",
    "pop": false,
    "on": [
     [
@@ -425,7 +429,7 @@
   {
    "img": "kit1",
    "z": "under",
-   "mode": "breathe",
+   "mode": "squirm",
    "on": [
     [
      0,
@@ -448,7 +452,7 @@
   {
    "img": "kit2",
    "z": "under",
-   "mode": "breathe",
+   "mode": "squirm",
    "rate": 1.2,
    "on": [
     [
@@ -473,7 +477,7 @@
   {
    "img": "kit0",
    "z": "under",
-   "mode": "breathe",
+   "mode": "squirm",
    "rate": 0.9,
    "on": [
     [
@@ -497,7 +501,7 @@
   {
    "img": "kit1",
    "z": "under",
-   "mode": "breathe",
+   "mode": "squirm",
    "rate": 1.1,
    "on": [
     [
@@ -543,15 +547,15 @@
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "under",
    "mode": "idle",
    "on": [
     [
      "l4",
-     "l4%62"
+     "l4%64"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": 0,
@@ -563,16 +567,15 @@
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "under",
-   "mode": "idle",
-   "rate": 1.2,
+   "mode": "nuzzle",
    "on": [
     [
      "l4",
-     "l4%62"
+     "l4%64"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": 0,
@@ -585,16 +588,15 @@
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "under",
    "mode": "idle",
-   "rate": 0.9,
    "on": [
     [
      "l4",
-     "l4%62"
+     "l4%64"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": 0,
@@ -602,45 +604,51 @@
      "y": 1822,
      "w": 180
     }
+   ],
+   "modes": [
+    [
+     "l4+1",
+     "l4+2.2",
+     "sniff"
+    ]
    ]
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "top",
    "mode": "hop",
    "on": [
     [
      "l4",
-     "l4%62"
+     "l4%64"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": "l4",
-     "x": 2360,
-     "w": 210
+     "x": 2330,
+     "w": 220
     },
     {
-     "t": "l4%60",
-     "x": 2700,
+     "t": "l4%56",
+     "x": 2760,
      "e": "lin"
     }
-   ]
+   ],
+   "gait": "hop"
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "under",
-   "path": "tunnel",
-   "mode": "walk",
-   "rate": 1.6,
+   "mode": "hop",
    "on": [
     [
-     "l4%62",
+     "l4%60",
      "l5+0.75"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": "l4%62",
@@ -650,322 +658,374 @@
     },
     {
      "t": "l5+0.7",
-     "u": 0.86,
-     "e": "smooth"
+     "u": 0.84,
+     "e": "lin"
     }
-   ]
+   ],
+   "gait": "hop",
+   "path": "tunnel",
+   "stride": 430
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "under",
-   "mode": "sniff",
+   "mode": "nuzzle",
    "on": [
     [
      "l5+0.75",
      "l7"
     ]
    ],
-   "pop": false,
    "keys": [
     {
-     "t": "l5",
-     "x": 1075,
+     "t": 0,
+     "x": 1078,
      "y": 1704,
      "w": 225,
-     "flip": true
-    }
-   ]
-  },
-  {
-   "img": "rabbit",
-   "z": "under",
-   "path": "tunnel",
-   "mode": "walk",
-   "rate": 1.8,
-   "on": [
-    [
-     "l7",
-     "l7%46"
-    ]
-   ],
-   "pop": false,
-   "keys": [
-    {
-     "t": "l7",
-     "u": 0.86,
-     "w": 225,
-     "flip": false
-    },
-    {
-     "t": "l7%46",
-     "u": 0.03
-    }
-   ]
-  },
-  {
-   "img": "rabbit",
-   "z": "top",
-   "mode": "dig",
-   "on": [
-    [
-     "l7%46",
-     "l8%35"
-    ]
-   ],
-   "pop": false,
-   "keys": [
-    {
-     "t": "l7%46",
-     "x": 1660,
-     "y": 1106,
-     "w": 235,
      "flip": true
     }
    ],
    "modes": [
     [
-     "l7%46",
-     "l7%90",
+     "l5+0.75",
+     "l5+0.8",
+     "idle"
+    ],
+    [
+     "l6+0.2",
+     "l6%45",
+     "idle"
+    ],
+    [
+     "l6%70",
+     "l7",
+     "alert"
+    ]
+   ]
+  },
+  {
+   "img": "rabbit",
+   "rig": "rabbit",
+   "z": "under",
+   "mode": "hop",
+   "on": [
+    [
+     "l7",
+     "l7%47"
+    ]
+   ],
+   "keys": [
+    {
+     "t": "l7",
+     "u": 0.84,
+     "w": 225
+    },
+    {
+     "t": "l7%47",
+     "u": 0.04,
+     "e": "lin"
+    }
+   ],
+   "gait": "hop",
+   "path": "tunnel",
+   "stride": 430
+  },
+  {
+   "img": "rabbit",
+   "rig": "rabbit",
+   "z": "top",
+   "mode": "idle",
+   "on": [
+    [
+     "l7%47",
+     "l8%30"
+    ]
+   ],
+   "keys": [
+    {
+     "t": 0,
+     "x": 1668,
+     "y": 1106,
+     "w": 240,
+     "flip": true
+    }
+   ],
+   "modes": [
+    [
+     "l7%50",
+     "l7%92",
      "dig"
     ],
     [
-     "l7%90",
-     "l8%35",
+     "l7%97",
+     "l8%30",
+     "alert"
+    ]
+   ]
+  },
+  {
+   "img": "rabbit",
+   "rig": "rabbit",
+   "z": "top",
+   "mode": "hop",
+   "on": [
+    [
+     "l8%30",
+     "l9"
+    ]
+   ],
+   "keys": [
+    {
+     "t": "l8%30",
+     "x": 1668,
+     "w": 240
+    },
+    {
+     "t": "l8%95",
+     "x": 2260,
+     "e": "lin"
+    }
+   ],
+   "gait": "hop"
+  },
+  {
+   "img": "rabbit",
+   "rig": "rabbit",
+   "z": "under",
+   "mode": "hop",
+   "on": [
+    [
+     "l9+0.1",
+     "l9%35"
+    ]
+   ],
+   "keys": [
+    {
+     "t": "l9+0.1",
+     "u": 0.05,
+     "w": 225,
+     "flip": true
+    },
+    {
+     "t": "l9%35",
+     "u": 0.84,
+     "e": "lin"
+    }
+   ],
+   "gait": "hop",
+   "path": "tunnel",
+   "stride": 430
+  },
+  {
+   "img": "rabbit",
+   "rig": "rabbit",
+   "z": "under",
+   "mode": "nuzzle",
+   "on": [
+    [
+     "l9%35",
+     "l9%68"
+    ]
+   ],
+   "keys": [
+    {
+     "t": 0,
+     "x": 1078,
+     "y": 1704,
+     "w": 225,
+     "flip": true
+    }
+   ],
+   "modes": [
+    [
+     "l9%35",
+     "l9%36",
      "idle"
     ]
    ]
   },
   {
    "img": "rabbit",
-   "z": "top",
+   "rig": "rabbit",
+   "z": "under",
    "mode": "hop",
-   "on": [
-    [
-     "l8%35",
-     "l9"
-    ]
-   ],
-   "pop": false,
-   "keys": [
-    {
-     "t": "l8%35",
-     "x": 1660,
-     "w": 235
-    },
-    {
-     "t": "l8%100",
-     "x": 2250,
-     "e": "lin"
-    }
-   ]
-  },
-  {
-   "img": "rabbit",
-   "z": "under",
-   "path": "tunnel",
-   "mode": "walk",
-   "rate": 2,
-   "on": [
-    [
-     "l9+0.1",
-     "l9%34"
-    ]
-   ],
-   "pop": false,
-   "keys": [
-    {
-     "t": "l9+0.1",
-     "u": 0.04,
-     "w": 225,
-     "flip": true
-    },
-    {
-     "t": "l9%34",
-     "u": 0.86
-    }
-   ]
-  },
-  {
-   "img": "rabbit",
-   "z": "under",
-   "mode": "sniff",
-   "on": [
-    [
-     "l9%34",
-     "l9%68"
-    ]
-   ],
-   "pop": false,
-   "keys": [
-    {
-     "t": 0,
-     "x": 1060,
-     "y": 1704,
-     "w": 225,
-     "flip": true
-    }
-   ]
-  },
-  {
-   "img": "rabbit",
-   "z": "under",
-   "path": "tunnel",
-   "mode": "walk",
-   "rate": 2,
    "on": [
     [
      "l9%68",
      "l9%90"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": "l9%68",
-     "u": 0.86,
+     "u": 0.84,
      "w": 225
     },
     {
      "t": "l9%90",
-     "u": 0.03
+     "u": 0.04,
+     "e": "lin"
     }
-   ]
+   ],
+   "gait": "hop",
+   "path": "tunnel",
+   "stride": 430
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "top",
    "mode": "dig",
    "on": [
     [
      "l9%90",
-     "l10%12"
+     "l10%14"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": 0,
-     "x": 1660,
-     "w": 235,
+     "x": 1668,
+     "w": 240,
      "flip": true
     }
    ]
   },
   {
    "img": "rabbit",
+   "rig": "rabbit",
    "z": "top",
    "mode": "hop",
    "on": [
     [
-     "l10%12",
+     "l10%14",
      "l11"
     ]
    ],
-   "pop": false,
    "keys": [
     {
-     "t": "l10%12",
-     "x": 1660,
-     "w": 235
+     "t": "l10%14",
+     "x": 1668,
+     "w": 240
     },
     {
      "t": "l10%100",
-     "x": 2300,
+     "x": 2260,
      "e": "lin"
     }
-   ]
+   ],
+   "gait": "hop"
   },
   {
    "img": "fox_walk",
+   "rig": "fox",
+   "gait": "walk",
+   "mode": "idle",
    "z": "top",
-   "mode": "walk",
    "on": [
     [
      0,
-     "l3%30"
+     "l4"
     ]
    ],
-   "pop": false,
    "modes": [
     [
-     "l1%38",
-     "l3%30",
+     -1,
+     "l1%50",
+     "walk"
+    ],
+    [
+     "l1%50",
+     "l2%10",
      "sniff"
+    ],
+    [
+     "l2%10",
+     "l3+0.5",
+     "puzzled"
     ]
    ],
    "keys": [
     {
-     "t": 0,
-     "x": 560,
+     "t": -0.4,
+     "x": 120,
      "y": 1106,
      "w": 560
     },
     {
-     "t": "l1%38",
-     "x": 850,
-     "e": "lin"
+     "t": "l1%62",
+     "x": 850
     }
    ]
   },
   {
    "img": "fox_walk",
+   "rig": "fox",
+   "gait": "walk",
+   "mode": "idle",
    "z": "top",
-   "mode": "dig",
    "on": [
     [
      "l11",
      "l12"
     ]
    ],
-   "pop": false,
    "modes": [
     [
      "l11",
-     "l11%48",
+     "l11%28",
+     "walk"
+    ],
+    [
+     "l11%28",
+     "l11%70",
      "sniff"
+    ],
+    [
+     "l11%70",
+     "l12",
+     "dig"
     ]
    ],
    "keys": [
     {
-     "t": "l11",
-     "x": 700,
+     "t": "l11-0.5",
+     "x": 360,
      "y": 1106,
      "w": 560
     },
     {
-     "t": "l11%48",
-     "x": 700,
-     "rot": 0
-    },
-    {
-     "t": "l11%58",
-     "rot": 13
-    },
-    {
-     "t": "l11%100",
-     "rot": 17,
-     "y": 1128
+     "t": "l11%34",
+     "x": 720
     }
    ]
   },
   {
    "img": "fox_sit",
-   "z": "top",
+   "rig": "fox_sit",
    "mode": "idle",
+   "z": "top",
    "on": [
     [
      "l12",
      "end"
     ]
    ],
-   "pop": false,
    "keys": [
     {
      "t": 0,
-     "x": 960,
+     "x": 930,
      "y": 1106,
-     "w": 330
+     "w": 350
     }
+   ],
+   "modes": [
+    [
+     "l12%45",
+     "end",
+     "puzzled"
+    ]
    ]
   },
   {
@@ -1077,6 +1137,24 @@
  ],
  "fx": [
   {
+   "type": "fireflies",
+   "from": 0,
+   "to": "end",
+   "x": 1100,
+   "y": 1080,
+   "w": 2000,
+   "n": 34
+  },
+  {
+   "type": "fireflies",
+   "from": "l4",
+   "to": "l5",
+   "x": 2500,
+   "y": 1080,
+   "w": 1200,
+   "n": 18
+  },
+  {
    "type": "ring",
    "from": "l3+0.45",
    "to": "l4",
@@ -1149,8 +1227,8 @@
   },
   {
    "type": "scent",
-   "from": "l11+0.3",
-   "to": "l11%55",
+   "from": "l11%30",
+   "to": "l11%72",
    "pts": [
     [
      880,
@@ -1177,27 +1255,27 @@
   {
    "type": "pit",
    "layer": "under",
-   "from": "l11%52",
+   "from": "l11%74",
    "to": "l12",
-   "x": 930,
+   "x": 865,
    "grow": 2.0,
    "depth": 210,
    "w": 230
   },
   {
    "type": "dirt",
-   "from": "l11%52",
+   "from": "l11%74",
    "to": "l12",
-   "x": 900,
+   "x": 845,
    "y": 1090,
    "dir": -1,
    "n": 40
   },
   {
    "type": "shake",
-   "from": "l11%55",
+   "from": "l11%76",
    "to": "l12",
-   "amp": 5
+   "amp": 3
   },
   {
    "type": "ring",

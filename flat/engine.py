@@ -10,7 +10,7 @@ import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import stage
+import stage, rig as RG
 
 cv2.setNumThreads(1)
 VW, VH, FPS, SS = 1080, 1920, 30, 1.5
@@ -77,7 +77,7 @@ def text_sprite(txt, size, col=WHITE, stroke=9, pad=14, box=None):
     return premul(cv2.cvtColor(np.array(im), cv2.COLOR_RGBA2BGRA))
 
 
-def cards(line, t0, d):
+def cards(line, t0, d, wt_=None):
     """caption cards: 2 short rows, white then yellow, timed by letters spoken"""
     words = line.get("cap", line["say"]).split()
     out, cur = [], []
@@ -95,8 +95,14 @@ def cards(line, t0, d):
             merged.append(c)
     wt = [sum(len(w) + 1 + (5 if w[-1] in ".?!" else 3 if w[-1] == "," else 0) for w in c) for c in merged]
     res, t = [], t0
-    for c, w in zip(merged, wt):
-        n = d * w / sum(wt)
+    if wt_ and len(wt_) == len(words):            # exact word times from the voice step
+        st, i = [], 0
+        for c in merged:
+            st.append(t0 + max(0, wt_[i][1] - .05)); i += len(c)
+        st[0] = t0; lens = [b - a for a, b in zip(st, st[1:] + [t0 + d])]
+    else:
+        lens = [d * w / sum(wt) for w in wt]
+    for c, n in zip(merged, lens):
         c = [x.strip(".,").upper() for x in c]
         if len(" ".join(c)) <= 11 or len(c) == 1:
             rows = [" ".join(c)]
@@ -117,14 +123,14 @@ def bez(path, n=60):
             pts.append(tuple(q ** 3 * a[i] + 3 * q * q * u * b[i] + 3 * q * u * u * c[i] + u ** 3 * e[i] for i in (0, 1)))
     pts.append(p[-1]); P = np.array(pts)
     L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
-    return P, L / L[-1]
+    return P, L / L[-1], L[-1]
 
 
 PATHS = {"tunnel": bez(stage.TUNNEL)}
 
 
 def on_path(name, u):
-    P, L = PATHS[name]
+    P, L, _ = PATHS[name]
     f = lambda q: np.array([np.interp(q, L, P[:, i]) for i in (0, 1)])
     p, a, b = f(u), f(max(0, u - .04)), f(min(1, u + .04))
     d = (b - a) / (np.hypot(*(b - a)) + 1e-6)
@@ -176,7 +182,7 @@ class Film:
             if a.get("text"):
                 a["img"] = "txt:" + a["text"]
                 s.spr[a["img"]] = text_sprite(a["text"], a.get("size", 64), tuple(a.get("col", INK)), box=tuple(a.get("box", YEL)))
-            elif a["img"] not in s.spr:
+            elif a["img"] not in s.spr and not a.get("rig"):
                 if a["img"] in stage.PROPS:       # hand-drawn vector prop
                     im = stage.raster(stage.PROPS[a["img"]](), 1.6)
                     ys_, xs_ = np.where(im[..., 3] > 8); im = im[ys_.min():ys_.max() + 1, xs_.min():xs_.max() + 1]
@@ -192,13 +198,24 @@ class Film:
                 k = 900 / max(im.shape[:2])
                 im = cv2.copyMakeBorder(cv2.resize(premul(im), None, fx=k, fy=k, interpolation=cv2.INTER_AREA), 40, 40, 60, 60, cv2.BORDER_CONSTANT)
                 s.spr[a["img"]] = im
+            if a.get("rig"):
+                key = "rig:" + a["img"]
+                if key not in s.spr:
+                    im = cv2.imread(os.path.join(adir, job.get("pick", {}).get(a["img"], a["img"]) + ".png"), cv2.IMREAD_UNCHANGED)
+                    al = np.clip((im[..., 3].astype(np.float32) - 90) * 255 / 165, 0, 255).astype(np.uint8)
+                    _, lab, st_, _ = cv2.connectedComponentsWithStats((al > 0).astype(np.uint8)); al[lab != 1 + int(np.argmax(st_[1:, 4]))] = 0; im[..., 3] = al
+                    if a["img"] in job.get("mirror", []):
+                        im = im[:, ::-1].copy()
+                    s.spr[key] = RG.Rig(a["rig"], im)
+                a["R"] = s.spr[key]; a["seed"] = len(s.act) + 1
             s.act.append(a)
         s.cam = Track(job["camera"], s.clk)
         s.fx = [{**f, "a": s.clk(f["from"]), "b": s.clk(f["to"])} for f in job.get("fx", [])]
         s.skyt = Track(job.get("sky", [{"t": 0, "y": 0}]), s.clk)
-        s.caps = []
+        s.caps = []; wj = os.path.join(adir, job["voice"] + "-words.json")
+        WT = json.load(open(wj))["words"] if os.path.exists(wj) else {}
         for (t0, d, _, l) in s.clk.lines.values():
-            for (a, b, rows) in cards(l, t0, d):
+            for (a, b, rows) in cards(l, t0, d, WT.get(l['id'])):
                 sp = []
                 for r, c in zip(rows, (WHITE, YEL) if len(rows) > 1 else (YEL,)):
                     size = 112
@@ -266,20 +283,55 @@ class Film:
             im = cv2.resize(im, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); M[:, :2] *= 2
         over(fr, cv2.warpAffine(im, M, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR), x0, y0, op)
 
-    def layer(s, fr, im, scale, cam, par=1.0, y0=0):
+    def layer(s, fr, im, scale, cam, par=1.0, y0=0, shear=0.0):
         cx, cy, z = cam
         cx = stage.W / 2 + (cx - stage.W / 2) * par
         k = z / scale
-        M = np.array([[k, 0, VW / 2 - cx * z], [0, k, VH / 2 - (cy - y0) * z]], np.float64)
+        M = np.array([[k, shear * k, VW / 2 - cx * z - shear * z * stage.G], [0, k, VH / 2 - (cy - y0) * z]], np.float64)
         over(fr, cv2.warpAffine(im, M, (VW, VH), flags=cv2.INTER_LINEAR))
+
+    def rigged(s, fr, a, t, cam, t0):
+        R = a["R"]; k = a["tr"].at(t); w = k["w"]; bw = {"fox": 900, "rabbit": 860, "fox_sit": 880}[a["rig"]]; sc = w / bw
+        md = RG.blend_modes(t, a["modes"], a.get("mode", "idle")); path = a.get("path"); flip = bool(k.get("flip"))
+        var = "u" if path else "x"; PL = PATHS[path][2] if path else 1.0
+        ks = a["tr"].k; trav = lambda q: sum(abs(v2 - v1) for v1, v2 in zip(q, q[1:])) * PL
+        pos = lambda tt: a["tr"].at(tt).get(var, 0)
+        done = trav([z.get(var, 0) for z in ks if z["t"] <= t] + [pos(t)]); tot = trav([z.get(var, 0) for z in ks])
+        sp = abs(pos(t + .04) - pos(t - .04)) * PL / .08 / sc; cur = pos(t); gait = None
+        if a.get("gait") == "walk":
+            gait = "walk"; img = RG.animate(R, t, md, done / sc, sp, "walk", a["seed"], a.get("rate", 1))
+        elif a.get("gait") == "hop" and tot > 1:
+            N = max(1, round(tot / (a.get("stride", 380) * sc))); S = tot / N; c = done / S; p = c - math.floor(c)
+            md.update(p=p, hopS=S / sc, g=float(RG.ss(min(c, N - c) / .12)))
+            fwd = (RG.hop_q(p) - p) * S / PL; dr = 1 if pos(min(t + .05, ks[-1]["t"])) >= pos(max(t - .05, ks[0]["t"])) else -1
+            cur += dr * fwd; img = RG.animate(R, t, md, 0, sp, "hop", a["seed"], a.get("rate", 1))
+        else:
+            img = RG.animate(R, t, md, 0, 0, None, a["seed"], a.get("rate", 1))
+        rot = 0.0; x, y = cur, k.get("y", stage.G + 6)
+        if path:
+            u = max(0.0, min(1.0, cur)); q, d = on_path(path, u); ang = math.degrees(math.atan2(d[1], d[0]))
+            rot = max(-44, min(44, (ang - 180 if ang > 90 else ang + 180 if ang < -90 else ang))); r_ = math.radians(rot)
+            x, y = q[0] - math.sin(r_) * 68, q[1] + math.cos(r_) * 68
+        cx, cy, z = cam; kk = sc * z; ax, ay = R.w / 2 + RG.M, R.r["ground"] + RG.M; im = img
+        while kk < .5:
+            im = cv2.resize(im, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); kk *= 2; ax /= 2; ay /= 2
+        c_, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot)); f = -1 if flip else 1
+        A = np.array([[c_ * kk * f, -s_ * kk, 0], [s_ * kk * f, c_ * kk, 0]], np.float64)
+        A[:, 2] = np.array([(x - cx) * z + VW / 2, (y - cy) * z + VH / 2]) - A[:, :2] @ [ax, ay]
+        h0, w0 = im.shape[:2]; cr = A[:, :2] @ np.array([[0, w0, 0, w0], [0, 0, h0, h0]]) + A[:, 2:]
+        x0, y0, x1, y1 = max(0, int(cr[0].min())), max(0, int(cr[1].min())), min(VW, int(cr[0].max()) + 1), min(VH, int(cr[1].max()) + 1)
+        if x0 < x1 and y0 < y1:
+            A[:, 2] -= [x0, y0]; over(fr, cv2.warpAffine(im, A, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR), x0, y0)
 
     def actor(s, fr, a, t, cam):
         on = [q for q in a["on"] if q[0] <= t < q[1]]
         if not on:
             return
         t0, t1 = on[0]
+        if a.get("rig"):
+            return s.rigged(fr, a, t, cam, t0)
         k = a["tr"].at(t); w = k.get("w", 300); op = k.get("op", 1.0); rot = k.get("rot", 0.0); flip = k.get("flip", False)
-        x, y, im, sq = k.get("x", 0), k.get("y", stage.G + 6), s.spr[a["img"]], 1.0
+        x, y, im, sq = k.get("x", 0), k.get("y", stage.G + 6), s.spr.get(a["img"]), 1.0
         if a.get("pop", True):
             w *= max(.02, back((t - t0) / .28)) if t0 > 0.05 else 1
             op *= min(1, (t1 - t) / .15) if t1 < s.dur - .05 else 1
@@ -297,6 +349,10 @@ class Film:
         if md == "hop":
             f = (t * 2.6 * a.get("rate", 1)) % 1; hgt = 4 * f * (1 - f)
             y -= hgt * w * .16; rot += (-9 if not flip else 9) * math.cos(math.pi * f); sq = .94 + .1 * hgt
+        if md == "sway":
+            rot += .9 * math.sin(t * 1.1 + x * .01) + .5 * math.sin(t * 2.3 + x)
+        if md == "squirm":
+            sd = int(x) % 97; rot += 3.5 * RG.hold(t, sd, 1.1, .35); y += 3 * RG.hold(t, sd + 9, 1.3, .4); md = "breathe"
         if md == "float":
             y += 7 * math.sin(t * 2.3)
         if md == "pulse":
@@ -352,6 +408,16 @@ class Film:
                         poly.append(P(x + (j - 1) * 34 + 13 * math.sin(q / 26 - tt * 5 + j), y + 6 * math.cos(q / 30 + j)))
                     cv2.polylines(ov, [np.int32(np.array(poly) * 8)], False, (150, 226, 178), max(3, int(9 * z)), cv2.LINE_AA, 3)
                 fr[:] = cv2.addWeighted(ov, .62 * fade, fr, 1 - .62 * fade, 0); ov = None
+            elif f["type"] == "fireflies":
+                for i in range(n):
+                    r = np.random.RandomState(i * 11 + 5).rand(6); x = f["x"] + (r[0] - .5) * f["w"] + 60 * math.sin(tt * (.3 + .4 * r[1]) + i); y = f["y"] - r[2] * f.get("h", 330) + 34 * math.sin(tt * (.5 + .5 * r[3]) + 2 * i)
+                    o = max(0, math.sin(tt * (1.1 + r[4]) + i * 1.7)) ** 2
+                    if o > .06:
+                        X, Y = P(x, y)
+                        for R_, c_ in ((13, .16), (7, .35), (3, 1.0)):
+                            g_ = int(R_ * z) + 1; x0, y0 = int(X) - g_, int(Y) - g_
+                            if 0 <= x0 < VW - 2 * g_ - 1 and 0 <= y0 < VH - 2 * g_ - 1:
+                                q_ = fr[y0:y0 + 2 * g_ + 1, x0:x0 + 2 * g_ + 1]; c2 = q_.copy(); cv2.circle(c2, (g_, g_), g_, (120, 240, 255), -1, cv2.LINE_AA); q_[:] = cv2.addWeighted(c2, c_ * o, q_, 1 - c_ * o, 0)
             elif f["type"] == "ring":
                 q = (tt * 1.1) % 1; x, y = P(f["x"], f["y"])
                 for w_, c in ((int(18 * (1 - q)) + 6, (30, 18, 24)), (int(12 * (1 - q)) + 3, (58, 206, 255))):
@@ -386,7 +452,7 @@ class Film:
         for a in s.act:
             if a.get("z", "top") == "top":
                 s.actor(fr, a, t, cam)
-        s.layer(fr, s.grass, SS, cam)
+        s.layer(fr, s.grass, SS, cam, shear=-.07 * math.sin(t * 1.25) - .035 * math.sin(t * 2.9 + 1))
         for a in s.act:                           # grass regrown over the plug
             if a["img"] == "plug" and any(p + .35 <= t < q for p, q in a["on"]):
                 s.layer(fr, s.cap, SS, (cx - 1380, cy - 1000, z))
