@@ -51,10 +51,10 @@
  "shots": [
   {
    "from": "l1",
-   "to": "l1+1.75",
+   "to": "l1+1.8",
    "clip": "ltx-m_phone-s11.mp4",
    "a": 0,
-   "b": 2.0,
+   "b": 1.55,
    "push": 0.05,
    "cx": 0.5,
    "cy": 0.5,
@@ -65,10 +65,10 @@
    }
   },
   {
-   "from": "l1+1.75",
+   "from": "l1+1.8",
    "to": "l2",
    "clip": "ltx-m_phone-s11.mp4",
-   "a": 2.0,
+   "a": 1.55,
    "b": 4,
    "push": 0.06,
    "zoom": 1.22,
@@ -86,7 +86,7 @@
    "to": "l3",
    "clip": "ltx-m_think-s11.mp4",
    "a": 0,
-   "b": 4,
+   "b": 3.55,
    "push": 0.06
   },
   {
@@ -117,7 +117,7 @@
   {
    "from": "l8",
    "to": "l9",
-   "clip": "ltx-m_grandma-s11.mp4",
+   "clip": "ltx-m_grandma-s42.mp4",
    "a": 0,
    "b": 4,
    "push": 0.05
@@ -135,7 +135,7 @@
   {
    "from": "l11",
    "to": "end",
-   "clip": "ltx-m_chai-s11.mp4",
+   "clip": "ltx-m_chai-s42.mp4",
    "a": 0,
    "b": 4,
    "push": 0.05,
@@ -148,7 +148,7 @@
  ],
  "sfx": [
   [
-   "l1+1.75",
+   "l1+1.6",
    "whoosh",
    0.35
   ],
