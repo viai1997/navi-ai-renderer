@@ -47,5 +47,190 @@
    "id": "l11",
    "say": "So milk isn't naughty. It's just physics... wearing a lid!"
   }
+ ],
+ "shots": [
+  {
+   "from": "l1",
+   "to": "l1+1.75",
+   "clip": "ltx-m_phone-s11.mp4",
+   "a": 0,
+   "b": 2.0,
+   "push": 0.05,
+   "cx": 0.5,
+   "cy": 0.5,
+   "front": {
+    "px": 300,
+    "f0": 0,
+    "f1": 0.4
+   }
+  },
+  {
+   "from": "l1+1.75",
+   "to": "l2",
+   "clip": "ltx-m_phone-s11.mp4",
+   "a": 2.0,
+   "b": 4,
+   "push": 0.06,
+   "zoom": 1.22,
+   "cx": 0.1,
+   "cy": 0.62,
+   "front": {
+    "px": 300,
+    "f0": 0.4,
+    "f1": 1,
+    "len": 0.75
+   }
+  },
+  {
+   "from": "l2",
+   "to": "l3",
+   "clip": "ltx-m_think-s11.mp4",
+   "a": 0,
+   "b": 4,
+   "push": 0.06
+  },
+  {
+   "from": "l3",
+   "to": "l4",
+   "pot": "mix"
+  },
+  {
+   "from": "l4",
+   "to": "l5",
+   "pot": "skin"
+  },
+  {
+   "from": "l5",
+   "to": "l6",
+   "pot": "steam"
+  },
+  {
+   "from": "l6",
+   "to": "l7",
+   "pot": "compare"
+  },
+  {
+   "from": "l7",
+   "to": "l8",
+   "pot": "rise"
+  },
+  {
+   "from": "l8",
+   "to": "l9",
+   "clip": "ltx-m_grandma-s11.mp4",
+   "a": 0,
+   "b": 4,
+   "push": 0.05
+  },
+  {
+   "from": "l9",
+   "to": "l10",
+   "pot": "spoon"
+  },
+  {
+   "from": "l10",
+   "to": "l11",
+   "pot": "fix"
+  },
+  {
+   "from": "l11",
+   "to": "end",
+   "clip": "ltx-m_chai-s11.mp4",
+   "a": 0,
+   "b": 4,
+   "push": 0.05,
+   "front": {
+    "px": 905,
+    "f0": 0,
+    "f1": 0
+   }
+  }
+ ],
+ "sfx": [
+  [
+   "l1+1.75",
+   "whoosh",
+   0.35
+  ],
+  [
+   "l1%85",
+   "pop",
+   0.4
+  ],
+  [
+   "l2",
+   "tick",
+   0.3
+  ],
+  [
+   "l3%60",
+   "pop",
+   0.35
+  ],
+  [
+   "l3%72",
+   "pop",
+   0.35
+  ],
+  [
+   "l3%85",
+   "pop",
+   0.35
+  ],
+  [
+   "l4%82",
+   "sparkle",
+   0.35
+  ],
+  [
+   "l5%85",
+   "tock",
+   0.5
+  ],
+  [
+   "l6%28",
+   "pop",
+   0.4
+  ],
+  [
+   "l6%50",
+   "tick",
+   0.3
+  ],
+  [
+   "l7%78",
+   "whoosh",
+   0.6
+  ],
+  [
+   "l8",
+   "chime",
+   0.3
+  ],
+  [
+   "l9%50",
+   "pop",
+   0.4
+  ],
+  [
+   "l9%58",
+   "pop",
+   0.35
+  ],
+  [
+   "l10",
+   "sparkle",
+   0.3
+  ],
+  [
+   "l10%85",
+   "whoosh",
+   0.25
+  ],
+  [
+   "l11%80",
+   "chime",
+   0.35
+  ]
  ]
 }

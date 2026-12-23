@@ -45,7 +45,7 @@ class Film:
             if len(c) > 45: c.clear()
             c[k] = pot.pm(stage.raster(kitchen.front(px=px, foam=foam), 1.0))
         im = c[k]
-        if z != 1: im = cv2.warpAffine(im, np.float64([[z, 0, VW * (1 - z) / 2], [0, z, VH * (1 - z) * .4]]), (VW, VH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        im = cv2.warpAffine(im, np.float64([[z[0], 0, z[1]], [0, z[2], z[3]]]), (VW, VH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         pot.over(g, im)
 
     def frame(s, t):
@@ -61,7 +61,7 @@ class Film:
             g = cv2.addWeighted(g, 1.7, cv2.GaussianBlur(g, (0, 0), 2.2), -.7, 0)
             if "front" in q:  # drawn counter + pan over the clip; foam rises from f0 to f1
                 r = q["front"]; u = min(1, max(0, (dt / d - r.get("start", 0)) / r.get("len", 1))); fo = r.get("f0", 0) + (r.get("f1", 0) - r.get("f0", 0)) * u
-                s.front(g, r.get("px", 330), round(fo * 40) / 40, z)
+                s.front(g, r.get("px", 330), round(fo * 40) / 40, (VW / ww * cw / VW, (((w - cw) / 2) - x0) * VW / ww, VH / hh * h / VH, -y0 * VH / hh))
         for (a, b, sp) in s.caps:
             if a <= t < b:
                 e = E.back((t - a + .05) / .16, 1.6); y = q.get("cap_y", s.job.get("cap_y", 1330))
