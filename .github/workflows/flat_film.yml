@@ -1,0 +1,29 @@
+name: Flat-vector film (clips + cut-aways + voice)
+on:
+  workflow_dispatch:
+    inputs:
+      job: {required: true}
+      clips: {description: "release tags with clips", required: true}
+      voice_tag: {description: "release tags with voice, later ones win", required: true}
+permissions:
+  contents: write
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg librsvg2-bin > /dev/null
+          pip install --quiet pillow numpy scipy opencv-python-headless
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir a w; V=$(python3 -c "import json;print(json.load(open('${{ inputs.job }}'))['voice'])")
+          for T in ${{ inputs.clips }}; do gh release download $T -D a -p "*.mp4" --clobber; done
+          for T in ${{ inputs.voice_tag }}; do rm -rf v && mkdir v && gh release download $T -D v -p "$V-*" && python3 flat/merge_voice.py v a $V; done
+          python3 -c "
+          import json; from render_job import gdrive_download
+          print('music', gdrive_download(json.load(open('${{ inputs.job }}')).get('music_id',''), 'w/music.mp3'))" || echo "no music"
+          cd w && FLAT_MUSIC=music.mp3 python3 ../flat/film.py ../${{ inputs.job }} ../a out.mp4; cd ..
+          N=$(python3 -c "import json;print(json.load(open('${{ inputs.job }}'))['video_id'])")
+          cp w/out.mp4 $N.mp4 && gh release create video-$N-${{ github.run_id }} $N.mp4 --title $N --notes "flat-vector film"
