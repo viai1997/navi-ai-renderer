@@ -1,0 +1,26 @@
+{"video_id": "FLAT-TEST1",
+ "topic": "Why can't the fox find the baby rabbits?",
+ "voice": "af_heart", "music_id": "15Z9nIXs9Z_Jlh0X5AnsyYj3KpUlR4ST7",
+ "art": [
+  {"id": "fox_walk", "prompt": "one red fox walking, full body, strict side view facing right, head lowered sniffing", "seeds": [1, 2, 3, 4]},
+  {"id": "fox_sit", "prompt": "one red fox sitting, full body, side view facing right, puzzled expression, ears up", "seeds": [1, 2, 3]},
+  {"id": "rabbit", "prompt": "one wild brown rabbit standing on four legs, full body, strict side view facing right", "seeds": [1, 2, 3, 4]},
+  {"id": "kits", "prompt": "three newborn baby rabbits sleeping curled up side by side, closed eyes, smooth pink hairless skin, short tiny ears", "seeds": [1, 2, 3, 4]},
+  {"id": "nest", "prompt": "one wide shallow empty nest of dry straw and fluffy white fur, side view", "seeds": [1, 2, 3]},
+  {"id": "tree", "prompt": "one round leafy oak tree with short trunk, full tree, front view", "seeds": [1, 2]},
+  {"id": "bush", "prompt": "one low green bush, front view", "seeds": [1, 2]}
+ ],
+ "lines": [
+  {"id": "l1", "say": "This fox is standing right above a nest full of baby rabbits."},
+  {"id": "l2", "say": "So why can't he find the way in?"},
+  {"id": "l3", "say": "Because their mother hid the door."},
+  {"id": "l4", "say": "Many wild rabbits don't give birth in the main warren. They dig a separate nursery burrow, called a stop."},
+  {"id": "l5", "say": "Inside, she builds a nest of grass, and fur pulled from her own belly."},
+  {"id": "l6", "say": "Her babies are born blind, and almost naked. They can't run. They can only hide."},
+  {"id": "l7", "say": "So she does something that looks cruel. She walks out, and seals them in with soil."},
+  {"id": "l8", "say": "The plug hides the entrance, and helps trap the smell of the nest."},
+  {"id": "l9", "say": "She comes back about once a day, feeds them for just a few minutes, and closes the door again."},
+  {"id": "l10", "say": "Fewer visits mean fewer clues for a hunter."},
+  {"id": "l11", "say": "It doesn't always work. Some foxes still sniff out a stop, and dig."},
+  {"id": "l12", "say": "But for about three weeks, a handful of soil is the best lock she has."}
+ ]}

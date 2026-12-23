@@ -1,0 +1,42 @@
+name: Flat-vector assets (art + voice)
+on:
+  workflow_dispatch:
+    inputs:
+      job: {default: "jobs/flat/FLAT-TEST1.json"}
+      art: {default: "yes"}
+      voice: {default: "yes"}
+permissions:
+  contents: write
+jobs:
+  art:
+    if: inputs.art == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: {shard: [0, 1, 2, 3, 4, 5]}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "diffusers<0.36" "transformers<4.57" accelerate safetensors "rembg[cpu]"
+          sudo fallocate -l 8G /mnt/sw2 && sudo chmod 600 /mnt/sw2 && sudo mkswap /mnt/sw2 && sudo swapon /mnt/sw2 || true
+      - run: python3 flat/art.py ${{ inputs.job }} ${{ matrix.shard }} 6 out
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          T=flat-${{ github.run_id }}
+          gh release create $T --prerelease --title $T --notes "flat-vector assets" 2>/dev/null || sleep 5
+          gh release upload $T out/* --clobber
+  voice:
+    if: inputs.voice == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet kokoro-onnx soundfile
+      - run: python3 flat/voice.py ${{ inputs.job }} out && tar czf voice.tgz -C out .
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          T=flat-${{ github.run_id }}
+          gh release create $T --prerelease --title $T --notes "flat-vector assets" 2>/dev/null || sleep 5
+          gh release upload $T voice.tgz --clobber
