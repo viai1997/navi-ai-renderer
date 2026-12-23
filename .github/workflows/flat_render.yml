@@ -4,12 +4,14 @@ on:
     inputs:
       job: {default: "jobs/flat/FLAT-TEST1.json"}
       assets: {description: "release tag from Flat-vector assets", required: true}
+      voice_tag: {description: "release tag from the expressive voice run (optional)", default: ""}
+      voice: {description: "voice name (optional)", default: ""}
 permissions:
   contents: write
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -18,6 +20,8 @@ jobs:
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir a w && gh release download ${{ inputs.assets }} -D a && tar xzf a/voice.tgz -C a
+          if [ -n "${{ inputs.voice_tag }}" ]; then gh release download ${{ inputs.voice_tag }} -D a -p "${{ inputs.voice }}-*" --clobber; fi
+          if [ -n "${{ inputs.voice }}" ]; then python3 -c "import json;p='${{ inputs.job }}';j=json.load(open(p));j['voice']='${{ inputs.voice }}';json.dump(j,open(p,'w'))"; fi
           cat > w/m.py <<'P'
           import json, sys
           sys.path.insert(0, "..")

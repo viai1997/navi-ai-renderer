@@ -307,7 +307,7 @@ class Film:
             cur += dr * fwd; img = RG.animate(R, t, md, 0, sp, "hop", a["seed"], a.get("rate", 1))
         else:
             img = RG.animate(R, t, md, 0, 0, None, a["seed"], a.get("rate", 1))
-        rot = 0.0; x, y = cur, k.get("y", stage.G + 6)
+        rot = 0.0; x, y = cur, k.get("y", stage.G - 3)
         if path:
             u = max(0.0, min(1.0, cur)); q, d = on_path(path, u); ang = math.degrees(math.atan2(d[1], d[0]))
             rot = max(-44, min(44, (ang - 180 if ang > 90 else ang + 180 if ang < -90 else ang))); r_ = math.radians(rot)
@@ -331,7 +331,7 @@ class Film:
         if a.get("rig"):
             return s.rigged(fr, a, t, cam, t0)
         k = a["tr"].at(t); w = k.get("w", 300); op = k.get("op", 1.0); rot = k.get("rot", 0.0); flip = k.get("flip", False)
-        x, y, im, sq = k.get("x", 0), k.get("y", stage.G + 6), s.spr.get(a["img"]), 1.0
+        x, y, im, sq = k.get("x", 0), k.get("y", stage.G - 3), s.spr.get(a["img"]), 1.0
         if a.get("pop", True):
             w *= max(.02, back((t - t0) / .28)) if t0 > 0.05 else 1
             op *= min(1, (t1 - t) / .15) if t1 < s.dur - .05 else 1
