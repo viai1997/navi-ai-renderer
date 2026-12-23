@@ -1,0 +1,9 @@
+{"video_id": "FLAT-TEST3-MOTION", "music_id": "15Z9nIXs9Z_Jlh0X5AnsyYj3KpUlR4ST7", "shots": [
+ {"clip": "ltx-k_foxwalk-s11.mp4", "a": 0, "b": 4.0, "cap": ["A HUNGRY", "FOX"]},
+ {"clip": "ltx-k_foxlook-s42.mp4", "a": 0.2, "b": 3.2, "cap": ["SO WHERE IS", "THE DOOR?"]},
+ {"clip": "ltx-k_warren-s42.mp4", "a": 1.7, "b": 3.9, "cap": ["SOMEONE IS", "HIDING IT"], "cx": 0.7},
+ {"clip": "ltx-k_mother-s42.mp4", "a": 0.8, "b": 3.6, "cap": ["SHE FEEDS", "HER BABIES"]},
+ {"clip": "ltx-k_rabseal-s42.mp4", "a": 0.3, "b": 3.8, "cap": ["THEN HIDES", "THE DOOR"]},
+ {"clip": "ltx-rabbit_hop.mp4", "a": 1.8, "b": 4.0, "cap": ["AND", "LEAVES"]},
+ {"clip": "ltx-k_foxdig-s42.mp4", "a": 0.2, "b": 3.2, "cap": ["SOME FOXES", "STILL DIG"]},
+ {"clip": "ltx-k_foxsit-s42.mp4", "a": 0, "b": 4.0, "cap": ["THIS ONE", "GAVE UP"]}]}

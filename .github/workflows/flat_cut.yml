@@ -1,0 +1,26 @@
+name: Flat-vector cut (AI-animated clips)
+on:
+  workflow_dispatch:
+    inputs:
+      job: {required: true}
+      clips: {description: "release tags holding the clips, space separated", required: true}
+permissions:
+  contents: write
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg librsvg2-bin > /dev/null
+          pip install --quiet pillow numpy scipy opencv-python-headless
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          mkdir a w; for T in ${{ inputs.clips }}; do gh release download $T -D a --clobber; done
+          python3 -c "
+          import json,sys; from render_job import gdrive_download
+          print(gdrive_download(json.load(open('${{ inputs.job }}')).get('music_id',''), 'w/music.mp3'))" || echo "no music"
+          cd w && FLAT_MUSIC=music.mp3 python3 ../flat/cut.py ../${{ inputs.job }} ../a out.mp4
+          cd ..; V=$(python3 -c "import json;print(json.load(open('${{ inputs.job }}'))['video_id'])")
+          cp w/out.mp4 $V.mp4 && gh release create video-$V-${{ github.run_id }} $V.mp4 --title $V --notes "flat-vector cut"
