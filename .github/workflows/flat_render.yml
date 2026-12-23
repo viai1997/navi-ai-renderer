@@ -20,7 +20,10 @@ jobs:
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir a w && gh release download ${{ inputs.assets }} -D a && tar xzf a/voice.tgz -C a
-          if [ -n "${{ inputs.voice_tag }}" ]; then gh release download ${{ inputs.voice_tag }} -D a -p "${{ inputs.voice }}-*" --clobber; fi
+          for T in ${{ inputs.voice_tag }}; do   # later tags replace lines of earlier ones
+            rm -rf v && mkdir v && gh release download $T -D v -p "${{ inputs.voice }}-*"
+            python3 flat/merge_voice.py v a ${{ inputs.voice }}
+          done
           if [ -n "${{ inputs.voice }}" ]; then python3 -c "import json;p='${{ inputs.job }}';j=json.load(open(p));j['voice']='${{ inputs.voice }}';json.dump(j,open(p,'w'))"; fi
           cat > w/m.py <<'P'
           import json, sys
