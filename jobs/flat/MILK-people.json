@@ -1,0 +1,61 @@
+{
+ "voice": "x",
+ "lines": [],
+ "art": [
+  {
+   "id": "phone",
+   "prompt": "one young Indian woman with a long black braid, small bindi, wearing a plain yellow kurta, waist-up, looking down at a smartphone held in both hands, smiling, three-quarter view facing left",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "shock",
+   "prompt": "one young Indian woman with a long black braid, small bindi, wearing a plain yellow kurta, waist-up, shocked expression, eyes wide open, mouth open, both palms raised beside her cheeks, facing the viewer",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "think",
+   "prompt": "one young Indian woman with a long black braid, small bindi, wearing a plain yellow kurta, waist-up, curious thoughtful expression, one finger on her chin, looking up to the side",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "grandma",
+   "prompt": "one kind Indian grandmother with grey hair in a bun, round glasses, green saree, waist-up, smiling proudly, holding up one long wooden spoon in her right hand, facing the viewer",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "id": "chai",
+   "prompt": "one young Indian woman with a long black braid, small bindi, wearing a plain yellow kurta, waist-up, happy smile with closed eyes, holding one small steel tumbler of hot tea near her face with both hands",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ ]
+}
