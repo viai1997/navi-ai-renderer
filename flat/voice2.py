@@ -8,13 +8,7 @@ job, out, ref, ex, cfg, takes, name = json.load(open(sys.argv[1])), sys.argv[2],
 os.makedirs(out, exist_ok=True)
 rp = None
 if ref != "default":
-    from kokoro_onnx import Kokoro
-    R = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
-    for f in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
-        if not os.path.exists(f): urllib.request.urlretrieve(R + f, f)
-    a, sr = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin").create(
-        "Wait, look at this! Have you ever wondered how that works? Here's the surprising part. It is much smarter than it looks, and I'm going to show you exactly why.", voice=ref, speed=1.05, lang="en-us")
-    rp = "ref.wav"; sf.write(rp, a, sr)
+    rp = "ref.wav"                               # made by voice_ref.py
 from chatterbox.tts import ChatterboxTTS
 from faster_whisper import WhisperModel
 tts = ChatterboxTTS.from_pretrained("cpu"); wh = WhisperModel("small.en", device="cpu", compute_type="int8")
