@@ -70,7 +70,7 @@ class Pot:
         s.bg = cv2.cvtColor(stage.raster(_bg(), 1.0), cv2.COLOR_BGRA2BGR); s.pot = pm(stage.raster(_pot(), 1.0)); s.spoon = pm(stage.raster(_spoon(), 1.0))
         m = np.zeros((H, W), np.uint8); cv2.rectangle(m, (X0 - 2, 0), (X1 + 2, BOT - 52), 255, -1); cv2.rectangle(m, (X0 + 54, 0), (X1 - 54, BOT + 2), 255, -1)
         for x in (X0 + 54, X1 - 54): cv2.circle(m, (x, BOT - 54), 56, 255, -1, cv2.LINE_AA)
-        s.inside = m; s.back = m.copy(); s.back[:TOP + 6] = 0
+        s.inside = m.copy(); s.inside[:TOP - 6, X0 - 60:X1 + 60] = 255; s.back = m.copy(); s.back[:TOP + 6] = 0
         s.bg0 = cv2.cvtColor(stage.raster(_bg(False), 1.0), cv2.COLOR_BGRA2BGR)
         r = random.Random(4); s.fo = []                # foam: loose packing, bottom to top
         y = 0
@@ -193,15 +193,15 @@ class Pot:
         if kind == "spoon":
             h = 24 + 235 * ss(u / .45); s.foam(im, t, LV + 8, h, hole=525 if h > 150 else None)
         over(im, s.pot)
-        if kind == "rise" and u > .5:                   # over the rim and down the sides
-            q = (u - .5) / .5
-            for i, (a, b, c, e) in enumerate(s.parts[:110]):
-                side = -1 if i % 2 else 1; st = c * .45
-                if q < st: continue
-                z = (q - st) / (1 - st)
-                if i < 52: x, y = X0 - 30 + a * (X1 - X0 + 60), TOP + 26 - ss(z * 2) * (30 + 78 * b * math.sin(math.pi * a))
-                else: x = (X0 - 40 - 24 * b) if side < 0 else (X1 + 40 + 24 * b); y = TOP - 10 + z ** 1.4 * (680 * (.4 + .6 * a))
-                bubble(im, x + 3 * math.sin(t * 5 + i), y, (15 + 17 * e) * min(1, z * 6), True)
+        if kind == "rise" and u > .5:                   # over the rim and down the sides, one unbroken stream
+            v = ss((u - .5) / .45); r = random.Random(8)
+            for x0, sg, L in ((X0 - 40, -1, 560), (X1 + 40, 1, 500)):
+                n = int(L / 15)
+                for i in range(n):
+                    dx, q = r.uniform(-20, 20), r.uniform(15, 27); y = i * 15
+                    if y > L * v: continue
+                    a = min(1, (L * v - y) / 40 + .35); arch = max(0, 1 - y / 60) * 34
+                    bubble(im, x0 - sg * arch + dx + 3 * math.sin(t * 3 + i), TOP - 30 + y + 4 * math.sin(t * 2 + i * 1.7), q * a, True)
         if kind == "spoon":
             e = ss(t / .35); over(im, s.spoon, 0, int(-420 * (1 - e)))
             if u > .4:
