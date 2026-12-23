@@ -109,7 +109,7 @@ jobs:
         run: |
           mkdir -p work && cd work
           pip install --quiet kokoro-onnx soundfile
-          python3 ../jinny_voice.py ref af_heart 4
+          python3 ../jinny_voice.py ref af_bella 4
           python3.11 -m venv v311 2>/dev/null || { pip install --quiet uv && uv venv --quiet --seed --python 3.11 v311; }
           ./v311/bin/pip install --quiet torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           ./v311/bin/pip install --quiet chatterbox-tts faster-whisper soundfile "setuptools<81"
