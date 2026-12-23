@@ -13,7 +13,10 @@ os.makedirs(out, exist_ok=True)
 STYLE = ("flat vector illustration of {p}, clean bold shapes, thin dark outline, soft two-tone cel shading, "
          "muted natural colours, educational nature infographic, isolated on a plain solid white background, "
          "centered, nothing else in the picture, no text, no ground, no shadow")
-todo = [(a["id"], s, STYLE.format(p=a["prompt"])) for a in job["art"] for s in a["seeds"]][shard::n]
+SCENE = ("flat vector illustration, {p}, clean bold shapes, thin dark outlines, soft two-tone cel shading, rich warm colours, "
+         "polished 2D animation film still, vertical composition, no text, no watermark")
+W, H = job.get("art_size", [1024, 1024]); scene = job.get("scenes", False)
+todo = [(a["id"], s, (SCENE if scene else STYLE).format(p=a["prompt"])) for a in job["art"] for s in a["seeds"]][shard::n]
 B = "stabilityai/stable-diffusion-xl-base-1.0"
 T = torch.float32
 pipe = StableDiffusionXLPipeline.from_pretrained(B, unet=None, vae=None, torch_dtype=T, variant="fp16", use_safetensors=True)
@@ -36,8 +39,10 @@ ses = new_session("isnet-general-use")
 for aid, seed, p in todo:
     t = time.time()
     im = pipe(prompt_embeds=emb[p][0], pooled_prompt_embeds=emb[p][1], num_inference_steps=4, guidance_scale=0,
-              width=1024, height=1024, generator=torch.Generator("cpu").manual_seed(seed)).images[0]
-    im.convert("RGB").save(f"{out}/{aid}-{seed}.jpg", quality=90)
+              width=W, height=H, generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+    im.convert("RGB").save(f"{out}/{aid}-{seed}.jpg", quality=95)
+    if scene:
+        print(aid, seed, f"{time.time() - t:.0f}s", flush=True); continue
     cut = remove(im, session=ses)
     bb = cut.getbbox()
     (cut.crop(bb) if bb else cut).save(f"{out}/{aid}-{seed}.png")

@@ -14,14 +14,14 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix: {shard: [0, 1, 2, 3, 4, 5]}
+      matrix: {shard: [0, 1, 2, 3, 4, 5, 6, 7]}
     steps:
       - uses: actions/checkout@v4
       - run: |
           pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet "diffusers<0.36" "transformers<4.57" accelerate safetensors "rembg[cpu]"
           sudo fallocate -l 8G /mnt/sw2 && sudo chmod 600 /mnt/sw2 && sudo mkswap /mnt/sw2 && sudo swapon /mnt/sw2 || true
-      - run: python3 flat/art.py ${{ inputs.job }} ${{ matrix.shard }} 6 out
+      - run: python3 flat/art.py ${{ inputs.job }} ${{ matrix.shard }} 8 out
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           T=flat-${{ github.run_id }}

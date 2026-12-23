@@ -1,0 +1,91 @@
+{
+ "scenes": true,
+ "art_size": [
+  768,
+  1344
+ ],
+ "voice": "x",
+ "lines": [],
+ "art": [
+  {
+   "id": "spill",
+   "prompt": "close view of a steel saucepan of white milk on a black gas stove with blue flame, thick white milk foam overflowing and dripping down the side of the pan, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels in the background",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "phone",
+   "prompt": "a young Indian woman in a yellow kurta looking down at her phone and smiling, standing beside a gas stove, behind her a steel saucepan of milk on the flame, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "shock",
+   "prompt": "a young Indian woman in a yellow kurta with a shocked face, wide eyes and open mouth, both hands raised, beside a steel saucepan on a gas stove, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "water",
+   "prompt": "close view of an open steel saucepan of clear water boiling with bubbles and steam on a black gas stove with blue flame, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels in the background",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "rise",
+   "prompt": "view from slightly above into a steel saucepan full of white frothy milk foam rising to the rim, steam, on a gas stove, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels in the background",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "grandma",
+   "prompt": "a kind smiling Indian grandmother in a green saree with grey hair in a bun, holding a long wooden spoon above a steel saucepan of milk on a gas stove, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "stir",
+   "prompt": "a young Indian woman in a yellow kurta happily stirring a steel saucepan of milk with a ladle on a gas stove, gentle steam, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": "chai",
+   "prompt": "two steel tumblers of hot milky chai with steam on a wooden table, a smiling young Indian woman in a yellow kurta sitting behind the table, a cozy modern Indian home kitchen with patterned tiles, steel spice boxes and brass vessels",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ ]
+}
