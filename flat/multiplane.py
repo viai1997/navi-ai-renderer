@@ -6,7 +6,7 @@ import math, random
 import numpy as np, cv2
 W, H, FPS = 1080, 1920, 24
 SW, SH = 18.66, 24.89          # Super 35 turned upright (mm)
-cv2.setNumThreads(2)
+cv2.setNumThreads(1)
 
 
 def premul(im):
@@ -139,8 +139,8 @@ class Scene:
         s.dust(im, t, c, hy); return s.grade(im, t)
 
     def shadow(s, im, x, y, w, k):
-        rw, rh = int(w * .62), max(4, int(w * .12)); x0, y0 = int(x - rw * 1.3), int(y - rh * 1.9); x1, y1 = int(x + rw * 1.5), int(y + rh * 2.1); m = np.zeros((max(1, y1 - y0) // 4 + 1, (x1 - x0) // 4 + 1), np.float32)
-        cv2.ellipse(m, (int((x + rw * .1 - x0) / 4), int((y - y0) / 4)), (rw // 4, max(1, rh // 4)), 0, 0, 360, 1, -1, cv2.LINE_AA); m = cv2.resize(cv2.GaussianBlur(m, (0, 0), max(1, rh / 7)), (x1 - x0, y1 - y0))
+        rw, rh = int(w * .33), max(4, int(w * .055)); x0, y0 = int(x - rw * 1.3), int(y - rh * 1.9); x1, y1 = int(x + rw * 1.5), int(y + rh * 2.1); m = np.zeros((max(1, y1 - y0) // 4 + 1, (x1 - x0) // 4 + 1), np.float32)
+        cv2.ellipse(m, (int((x + rw * .1 - x0) / 4), int((y - rh * .35 - y0) / 4)), (rw // 4, max(1, rh // 4)), 0, 0, 360, 1, -1, cv2.LINE_AA); m = cv2.resize(cv2.GaussianBlur(m, (0, 0), max(1, rh / 9)), (x1 - x0, y1 - y0))
         a0, b0, a1, b1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
         if a1 > a0 and b1 > b0: r = im[b0:b1, a0:a1]; r[:] = (r * (1 - k * m[b0 - y0:b1 - y0, a0 - x0:a1 - x0, None] * np.float32([.75, .85, .95]))).astype(np.uint8)
 
