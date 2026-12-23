@@ -15,7 +15,9 @@ pe, pm = e[0].float(), e[1]; del p; gc.collect(); print("text", round(time.time(
 tr = LTXVideoTransformer3DModel.from_single_file(ck, config=B, subfolder="transformer", torch_dtype=torch.float32)
 va = AutoencoderKLLTXVideo.from_single_file(ck, config=B, subfolder="vae", torch_dtype=torch.float32); va.enable_tiling()
 p = LTXConditionPipeline.from_pretrained(B, transformer=tr, vae=va, text_encoder=None, tokenizer=None, torch_dtype=torch.float32)
+from PIL import Image
+w0, h0 = Image.open(img).size; WW, HH = (704, 704) if w0 == h0 else (480, 832)
 t = time.time()
-v = p(conditions=[LTXVideoCondition(image=load_image(img).resize((480, 832)), frame_index=0)], prompt_embeds=pe, prompt_attention_mask=pm, width=480, height=832, num_frames=n,
+v = p(conditions=[LTXVideoCondition(image=load_image(img).resize((WW, HH)), frame_index=0)], prompt_embeds=pe, prompt_attention_mask=pm, width=WW, height=HH, num_frames=n,
       timesteps=[1000, 993, 987, 981, 975, 909, 725, 421], guidance_scale=1.0, decode_timestep=.05, decode_noise_scale=.025, image_cond_noise_scale=.025, generator=torch.Generator("cpu").manual_seed(seed)).frames[0]
 print("video", round(time.time() - t), "s", flush=True); export_to_video(v, out, fps=24, quality=9)

@@ -1,0 +1,23 @@
+name: Depth slices (free, CPU)
+on:
+  workflow_dispatch:
+    inputs:
+      plates: {default: "mid-1 mid-2 mid-3 mid-4"}
+      layers: {default: "5"}
+permissions:
+  contents: write
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: |
+          pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers<4.57" opencv-python-headless pillow
+          pip install --quiet --no-deps simple-lama-inpainting && pip install --quiet fire
+          mkdir out; for p in ${{ inputs.plates }}; do python3 flat/slices.py jobs/flat/plate/$p.jpg out/$p ${{ inputs.layers }}; done; ls -la out
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh release create slices-${{ github.run_id }} out/* --prerelease --title slices-${{ github.run_id }} --notes "depth layers"
