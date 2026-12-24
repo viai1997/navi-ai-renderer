@@ -64,6 +64,10 @@ def dump_3d(spec, beats, gprops, nframes, lead, beat_at):
 def main(spec_path, out_path):
     spec = json.load(open(spec_path))
     beats = spec["beats"]
+    from waggle import prepare, paint
+    waggle = prepare(spec, wide=A.WIDE)
+    if waggle:
+        print("Visual stage: honeybee meadow", flush=True)
     gprops = spec.get("global", [])
     for p in gprops + [p for b in beats for p in b.get("props", [])]:
         if p["type"] == "optics":
@@ -129,7 +133,7 @@ def main(spec_path, out_path):
     bubbles = {}
     for b in beats:
         em = b.get("emote") or EMOTE.get(b.get("tag"))
-        if em:
+        if em and not waggle:
             bubbles[em] = bubble(em)
     sfx_ev = [(0.1, "whoosh", 0.6)]
     fired = set()
@@ -176,7 +180,10 @@ def main(spec_path, out_path):
                 frame = frame.resize((VW, VH), Image.BICUBIC)
         else:
             frame = Image.new("RGBA", (VW, VH), (0, 0, 0, 255))
-            world.sky(frame, top, bot)
+            if waggle:
+                paint(frame, bi, u, tt, A.nfont)
+            else:
+                world.sky(frame, top, bot)
         for p in gprops:
             if bg3d and p["type"] not in KEEP2D:
                 continue
@@ -242,7 +249,7 @@ def main(spec_path, out_path):
 
         # reaction bubble
         em = b.get("emote") or EMOTE.get(tag)
-        if em and host != "none" and not in_outro and 0.05 < bt < 1.7:
+        if em and not waggle and host != "none" and not in_outro and 0.05 < bt < 1.7:
             if f"em{bi}" not in fired:
                 fired.add(f"em{bi}"); sfx_ev.append((tt, "pop", 0.8))
             pb = back_out((bt - 0.05) / 0.35, 2.4) * (1 - ease((bt - 1.35) / 0.35))
