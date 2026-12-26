@@ -93,7 +93,7 @@ def phone(o, s):
     cam = [put(S.revolve([(0, 0), (.15, 0), (.15, .05), (.12, .07), (0, .07)], 48), (x, .11, z), (-90, 0, 0)) for x, z in ((.45, 1.2), (.45, .82))]
     P.append(B("cameras", merge(cam), "dark", "#10151d", at=(0, .0, 0)))
     P.append(B("buttons", merge([put(S.rounded_box((.03, .06, .42), .012), (w / 2 + .005, 0, .55)), put(S.rounded_box((.03, .06, .22), .012), (w / 2 + .005, 0, .1))]), "steel", o.get("color", "#8e99a8")))
-    Y = {"glass": -1.55, "columns": -1.05, "rows": -.80, "icons": -.30, "display": -.30, "panel": -.28, "battery": .25, "battery label": .25, "board": .25, "chip": .25, "parts": .25, "frame": .62, "buttons": .62, "back": 1.0, "cameras": 1.0}
+    Y = {"glass": -1.55, "columns": -.88, "rows": -.80, "icons": -.30, "display": -.30, "panel": -.28, "battery": .25, "battery label": .25, "board": .25, "chip": .25, "parts": .25, "frame": .62, "buttons": .62, "back": 1.0, "cameras": 1.0}
     for p in P: p.burst = np.array([0, Y[p.name], 0.]); p.reveal = p.name in ("rows", "columns")
     return P, {"screen": (0, -.15, 0), "chip": (-.32, -.02, .93), "top": (0, 0, 1.55)}
 
