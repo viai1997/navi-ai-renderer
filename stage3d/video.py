@@ -117,7 +117,7 @@ def main():
     p = argparse.ArgumentParser(); [p.add_argument(x) for x in ("plan", "words", "frames", "out")]; [p.add_argument("--" + x) for x in ("script", "voice", "music")]; p.add_argument("--first", type=int, default=0); p.add_argument("--last", type=int); a = p.parse_args()
     plan, w = json.load(open(a.plan)), json.load(open(a.words)); total = w["total"]; beats = time_beats([dict(b) for b in plan["beats"]], w["words"], total); n = int(total * FPS); last = a.last or n
     caps = [(c["t0"], c["t1"], cap_image(c)) for c in captions(beats)]; labs = [(b["t0"] + .05, b["t1"] + .05, label_image(b.get("label", ""), LABEL.get(b.get("label_color"), (150, 164, 184)))) for b in beats if b.get("label")]
-    mid = a.out + ".silent.mp4"; ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-movflags", "+faststart", mid], stdin=subprocess.PIPE)
+    mid = a.out + ".silent.mp4"; ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-movflags", "+faststart", mid], stdin=subprocess.PIPE)
     with mp.get_context("fork").Pool(os.cpu_count(), _init, (caps, labs, total, a.frames)) as pool:
         for b in pool.imap(paint, range(a.first, last), 8): ff.stdin.write(b)
     ff.stdin.close(); assert ff.wait() == 0; audio = None
