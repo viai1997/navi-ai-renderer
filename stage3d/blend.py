@@ -6,7 +6,7 @@ import bpy, addon_utils
 from mathutils import Matrix
 import shapes as S
 from model import Model
-import genres
+import genres, fur
 from plan import FOV, CY, look
 
 W, H, FPS = 720, 1280, 24
@@ -21,12 +21,13 @@ class Stage:
         c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 3; c.transparent_max_bounces = 10; c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = g["blur_glossy"]; c.pixel_filter_type = "BLACKMAN_HARRIS"; c.filter_width = g["filter"]; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.seed = 3
         r = sc.render; r.resolution_x, r.resolution_y, r.resolution_percentage = *g["size"], int(100 * scale * W / g["size"][0]) if scale < 1 else 100; r.film_transparent = True; r.use_persistent_data = True; r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGBA"; r.image_settings.compression = 15
         sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.exposure = g["exposure"]
-        self._light(); self._camera(); self.objs, self.fx, self.dyn = [], [], []
+        self._light(); self._camera(); self.objs, self.fx, self.dyn, self.coats = [], [], [], {}
         img = bpy.data.images.load(os.path.join(HERE, "assets", "earth.png"))
         for o in model.objs.values():
             for p in o.parts:
                 me = self._mesh(p.mesh, f"{o.id}.{p.name}"); me.materials.append(looks.material(p.material, p.color, p.fill is not None, img if p.material == "earth" else None) if p.material != "air" else self._air())
-                b = self._obj(me); self.objs.append((o, p, b))
+                b = self._obj(me); self.objs.append((o, p, b)); q = fur.for_part(o, p, self.g)
+                if q: self.coats[b.name] = self._strands(q)
         for f in model.fx: self._fx(f)
 
     # -------- setting
@@ -58,6 +59,10 @@ class Stage:
             me.uv_layers.new(name="UVMap").data.foreach_set("uv", u.astype("f4").ravel())
         me.update(); return me
 
+    def _strands(self, q):
+        P, r, c = q; n = len(P) // fur.K; h = bpy.data.hair_curves.new("coat"); h.add_curves([fur.K] * n); h.position_data.foreach_set("vector", P.astype("f4").ravel())
+        a = h.attributes.get("radius") or h.attributes.new("radius", "FLOAT", "POINT"); a.data.foreach_set("value", r.astype("f4")); a = h.attributes.new("Col", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[c, np.ones(len(c))].astype("f4").ravel()); h.materials.append(self.looks.strand()); return self._obj(h)
+
     def _obj(self, data):
         o = bpy.data.objects.new(data.name, data); self.sc.collection.objects.link(o); o.color = (0, 0, 0, 0)
         for k, v in (("tintf", 0.0), ("fill", 1.1), ("time", 0.0), ("plates", 0.0)): o[k] = v
@@ -82,6 +87,8 @@ class Stage:
         m = self.m; ch = m.ch
         for o, p, b in self.objs:
             M = m.part_mat(o, p, t); hid = bool(abs(np.linalg.det(M[:3, :3])) < 1e-9); b.hide_render = hid
+            ct = self.coats.get(b.name)
+            if ct: ct.hide_render = hid; ct.matrix_world = FAR if hid else Matrix(M.tolist()); ct.update_tag()
             if hid: b.matrix_world = FAR; b.update_tag(); continue
             b.matrix_world = Matrix(M.tolist()); n = f"{o.id}.{p.name}"; g = ch.get(n, "glow", ch.get(o.id, "glow", np.zeros(4), t), t); b.color = [float(x) for x in g]; k = n if ch.has(n, "tintf") else o.id
             b["tintf"] = float(ch.get(k, "tintf", 0.0, t)); b["tint"] = [float(x) for x in ch.get(k, "tint", np.array([.5, .5, .5]), t)]; b["time"] = float(t); b["plates"] = float(g[3]) if p.material == "earth" else 0.0

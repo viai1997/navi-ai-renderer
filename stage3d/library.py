@@ -109,9 +109,12 @@ def animal(o, s):
     a, b = np.array(LR.rgb(col)), np.array(LR.rgb(bel)); under = np.clip((z - H * .45 - v[:, 2]) / (H * .5), 0, 1) * (np.abs(v[:, 1]) < H * .5) * (v[:, 2] > G * .85); face = np.clip((v[:, 0] - hx - hd * .55) / (hd * .35), 0, 1); k = np.clip(under + face, 0, 1)[:, None] * .85; c = a * (1 - k) + b * k; n = S.noise(v * 14, 2, 1)[:, None]
     if sp in ("tiger",) or (sp == "cat" and o.get("stripes", True)): st = np.clip((np.sin(v[:, 0] * (30 if sp == "cat" else 24) + 2 * S.noise(v * 3, 2, 3)) - .35) * 3, 0, 1) * (v[:, 2] > z - H * .3) * (1 - k[:, 0]); c = c * (1 - (.72 if sp == "tiger" else .38) * st)[:, None]
     if sp == "cow": c = c * (1 - .9 * np.clip((S.noise(v * 1.7, 2, 8) - .12) * 14, 0, 1))[:, None]
-    m["col"] = np.clip(c * (1 + .18 * n), 0, 1); p = [Part("body", m, "vfur")]; ex, ez, er = hx + hd * .74, hz + hd * .20, hd * .21
+    m["col"] = np.clip(c * (1 + .18 * n), 0, 1); m["fur"] = np.clip(1 - .78 * np.clip((v[:, 0] - hx + hd * .3) / (hd * .9), 0, 1) - .45 * np.clip((G * .8 - v[:, 2]) / (G * .5), 0, 1) - .5 * (v[:, 2] > hz + hd * .75), .12, 1); p = [Part("body", m, "vfur")]
+    long = {"sheep": .13, "polar bear": .12, "bear": .12, "wolf": .075, "fox": .065, "lion": .07, "dog": .06, "cat": .06, "rabbit": .07, "mouse": .035, "cow": .03, "horse": .025, "tiger": .05, "elephant": .012}.get(sp, .06)
+    if sp == "lion": m["fur"] = np.where(np.linalg.norm((v - (hx - hd * .35, 0, hz - .02)) / (hd * .75, hd * 1.4, hd * 1.4), axis=1) < 1.05, 2.6, m["fur"])
+    p[0].coat = dict(length=long, curl=.35 if sp == "sheep" else 0, lie=.5 if sp == "sheep" else 1.5, n=52000 if sp != "elephant" else 5000, radius=.0040 if sp != "sheep" else .0055); ex, ez, er = hx + hd * .74, hz + hd * .20, hd * .21
     p.append(Part("eyes", merge([S.mesh(e["v"] + (ex, y * hd * .46, ez), e["f"]) for y in (-1, 1) for e in [S.ellipsoid((er * 1.1, er * 1.7, er * 2))]]), "screen", "#0a0d12")); p.append(Part("nose", put(S.ellipsoid((hd * .22, hd * .32, hd * .22)), (hx + hd * .92 + mz, 0, hz - hd * .24)), "rubber", "#2a1a1a"))
-    base = np.array((-L * .82, 0, z + H * .35)); T = S.tube([base, base + (-tl * .4, 0, tl * tup * .25), base + (-tl * .75, 0, tl * tup * .6), base + (-tl * .85, 0, tl * tup)], tr, tr * .7); p.append(Part("tail", T, "fur", col, at=(0, 0, 0)))
+    base = np.array((-L * .82, 0, z + H * .35)); T = S.tube([base, base + (-tl * .4, 0, tl * tup * .25), base + (-tl * .75, 0, tl * tup * .6), base + (-tl * .85, 0, tl * tup)], tr, tr * .7); p.append(Part("tail", T, "fur", col, at=(0, 0, 0))); p[-1].coat = dict(length=min(.16, max(.03, tr * 1.1)), n=16000, comb=(-1, 0, .3), radius=.0040)
     if sp == "cat" or sp in ("tiger", "lion", "mouse", "rabbit"): p.append(Part("whiskers", merge([S.tube([(hx + hd * .9, y * hd * .25, hz - hd * .3 + dz), (hx + hd * .95, y * hd * 1.15, hz - hd * .28 + dz * 2.4)], .006, .003, seg=6) for y in (-1, 1) for dz in (-.02, .01, .04)]), "paper", "white"))
     return p, {"head": (hx, 0, hz), "throat": (L * .72, 0, z + H * .35), "chest": (L * .4, 0, z), "belly": (0, 0, z - H * .6), "nose": (hx + hd + mz, 0, hz - hd * .25), "tail": tuple(base)}
 
@@ -179,9 +182,22 @@ def brain(o, s): Part, *_ = tools(); m = _brain(); m["v"] = (m["v"] - (0, .01, 2
 def _heart(): return S.blob([ball((-.38, 0, .28), (.55, .5, .5)), ball((.38, 0, .28), (.55, .5, .5)), rod((0, 0, .1), (.12, -.05, -.85), .66, .16)], 72, .16)
 
 
+def _on(m, P, lift=.0):
+    """Directions from the middle of a mesh -> points on its surface."""
+    c = np.array((.03, 0, -.12)); d = m["v"] - c; r = np.linalg.norm(d, axis=1); u = d / r[:, None]; out = []
+    for q in S.catmull([np.array(x, float) for x in P], 46): q = q / np.linalg.norm(q); k = np.argsort(-(u @ q))[:6]; w = np.exp((u[k] @ q - 1) * 900) + 1e-9; out.append(c + q * ((r[k] * w).sum() / w.sum() + lift))
+    out = np.array(out); return np.r_[out[:1], (out[:-2] + out[1:-1] + out[2:]) / 3, out[-1:]]
+
+
 def heart(o, s):
-    Part, merge, _ = tools(); V = [S.tube([(.1, 0, .5), (.12, .05, 1.0), (-.15, .1, 1.25), (-.5, .1, 1.05)], .2), S.tube([(-.45, .1, .6), (-.48, .12, 1.3)], .15), S.tube([(-.05, -.15, .55), (-.12, -.1, .95), (.45, 0, 1.12)], .17)]
-    return [Part("heart", _heart(), "flesh", o.get("color", "#c9202c")), Part("aorta", V[0], "flesh", "#d8343c"), Part("vein", V[1], "flesh", "#3b5fc0"), Part("lung artery", V[2], "flesh", "#4a74cf")], {"top": (0, 0, 1.2)}
+    """The heart as in an atlas: tilted chambers, great vessels with open ends, branching arteries on the surface."""
+    Part, merge, _ = tools(); m = S.blob([ball((.24, .02, -.02), (.60, .54, .70)), ball((-.24, -.12, .06), (.56, .46, .60)), rod((.12, -.02, -.10), (.44, -.10, -.98), .58, .17), ball((-.56, .10, .52), (.34, .36, .38)), ball((.56, .14, .52), (.32, .34, .30))], 104, .13, .012, 4)
+    pipe = lambda P, r, r2=None: S.tube(P, r, r2 or r, seg=30); hole = lambda P, r: put(S.revolve([(0, 0), (r * .78, 0), (r * .78, .004), (0, .004)], 30), P)
+    ao = [(.02, .02, .45), (-.08, .02, .95), (.06, .06, 1.30), (.42, .16, 1.32), (.62, .30, 1.02), (.64, .36, .60)]; aorta = [pipe(ao, .165)] + [pipe([(x, y, 1.30), (x + dx, y, 1.52), (x + dx * 1.3, y, 1.72)], .058) for x, y, dx in ((.02, .06, -.06), (.18, .09, .0), (.34, .13, .06))]
+    pul = [pipe([(-.14, -.34, .30), (-.08, -.30, .72), (.10, -.10, .98), (.52, .04, .98)], .165, .125), pipe([(.10, -.10, .97), (-.25, .12, .98), (-.62, .20, .94)], .12, .10)]; cava = [pipe([(-.52, .10, .62), (-.52, .10, 1.05), (-.50, .08, 1.52)], .135), pipe([(-.50, .20, .25), (-.52, .26, -.30), (-.52, .28, -.62)], .12)]
+    A = [[(-.35, -.60, .70), (.02, -.95, .10), (.25, -.85, -.55), (.42, -.45, -1.0)], [(.02, -.95, .10), (.45, -.80, -.12), (.75, -.45, -.45)], [(.12, -.92, -.20), (.55, -.70, -.55), (.60, -.35, -.90)], [(-.35, -.60, .70), (-.75, -.70, .22), (-.80, -.45, -.25), (-.45, -.40, -.75)], [(-.72, -.70, .18), (-.35, -.90, -.20), (-.05, -.70, -.70)], [(.05, -.95, .02), (-.22, -.97, -.18), (-.18, -.85, -.55)]]
+    red = [S.tube(_on(m, q, .008), .030 if i in (0, 3) else .019, .008, seg=12) for i, q in enumerate(A)]; blue = [S.tube(_on(m, [np.array(x) + (.07, 0, .05) for x in A[0]], .004), .020, .007, seg=12), S.tube(_on(m, [np.array(x) + (.05, 0, .07) for x in A[3]], .004), .018, .007, seg=12)]
+    return [Part("heart", m, "flesh", o.get("color", "#a81f28")), Part("aorta", merge(aorta), "flesh", "#cf3a3e"), Part("lung artery", merge(pul), "flesh", "#4c63b4"), Part("vein", merge(cava), "flesh", "#3a4f9e"), Part("arteries", merge(red), "flesh", "#e0474a"), Part("heart veins", merge(blue), "flesh", "#4a5fb8")], {"top": (0, 0, 1.3), "aorta": (.05, .02, 1.25), "left": (.45, -.3, -.2), "right": (-.45, -.3, 0)}
 
 
 def eye(o, s):

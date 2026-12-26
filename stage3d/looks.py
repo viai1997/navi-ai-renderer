@@ -47,9 +47,9 @@ def material(name, color=None, fillable=False, earth=None):
         tx = new("TexNoise"); tx.inputs["Scale"].default_value = bmp[1]; tx.inputs["Detail"].default_value = 5; L.new(co, tx.inputs["Vector"])
         bump = new("Bump"); bump.inputs["Strength"].default_value = bmp[0]; bump.inputs["Distance"].default_value = .06 if bmp[1] < 30 else .012; L.new(tx.outputs[0], bump.inputs["Height"]); L.new(bump.outputs[0], P.inputs["Normal"])
         if name not in PAINTED | {"water", "cloud", "snow"}:          # gentle colour variation, so nothing looks like flat plastic
-            r = new("ValToRGB"); r.color_ramp.elements[0].color = (*[x * .62 for x in c], 1); r.color_ramp.elements[1].color = (*[min(1, x * 1.25) for x in c], 1)
+            r = new("ValToRGB"); lo, hi = (.82, 1.10) if G.get("name") in ("body", "nature") and name in SOFT | {"paper", "feather"} else (.62, 1.25); r.color_ramp.elements[0].color = (*[x * lo for x in c], 1); r.color_ramp.elements[1].color = (*[min(1, x * hi) for x in c], 1)
             r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = .32, .68; L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], P.inputs["Base Color"])
-    if name in SOFT:
+    if name in SOFT and not (name == "jelly" and G.get("name") == "body"):
         P.inputs["Subsurface Weight"].default_value = min(1, (.35 if name != "leaf" else .1) * G.get("subsurface", 1)); P.inputs["Subsurface Radius"].default_value = (.12, .06, .04); P.inputs["Subsurface Scale"].default_value = .5
     if name in ("plastic", "ceramic", "screen", "flesh"): P.inputs["Coat Weight"].default_value = .4; P.inputs["Coat Roughness"].default_value = .12
     sh = P.outputs[0]
@@ -107,6 +107,14 @@ def material(name, color=None, fillable=False, earth=None):
     _cache[key] = m; return m
 
 
+def strand():
+    """Hair, fur and grass blades, coloured strand by strand."""
+    if "strand" in _cache: return _cache["strand"]
+    m = bpy.data.materials.new("strand"); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links; P = N["Principled BSDF"]; new = lambda t, **k: _set(N.new("ShaderNode" + t), k)
+    a = new("Attribute", attribute_name="Col"); L.new(a.outputs["Color"], P.inputs["Base Color"]); P.inputs["Roughness"].default_value = .48; P.inputs["Specular IOR Level"].default_value = .35; tl = new("BsdfTranslucent"); L.new(a.outputs["Color"], tl.inputs[0]); mx = new("MixShader"); mx.inputs[0].default_value = .30; L.new(P.outputs[0], mx.inputs[1]); L.new(tl.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], N["Material Output"].inputs["Surface"])
+    _cache["strand"] = m; return m
+
+
 def _earth(new, L, P, img, prop):
     uv = new("UVMap"); tx = new("TexImage"); tx.image = img; tx.image.colorspace_settings.name = "Non-Color"; L.new(uv.outputs[0], tx.inputs[0]); sp = new("SeparateColor"); L.new(tx.outputs[0], sp.inputs[0])
     co = new("TexCoord").outputs["Object"]; nz = new("TexNoise"); nz.inputs["Scale"].default_value = 3.1; nz.inputs["Detail"].default_value = 8; L.new(co, nz.inputs["Vector"])
@@ -115,6 +123,9 @@ def _earth(new, L, P, img, prop):
     mx = new("Mix", data_type="RGBA"); L.new(sp.outputs[0], mx.inputs[0]); L.new(sea.outputs[0], mx.inputs[6]); L.new(ld.outputs[0], mx.inputs[7]); L.new(mx.outputs[2], P.inputs["Base Color"])
     rg = new("MapRange"); rg.inputs["To Min"].default_value, rg.inputs["To Max"].default_value = .28, .85; L.new(sp.outputs[0], rg.inputs[0]); L.new(rg.outputs[0], P.inputs["Roughness"])
     bp = new("Bump"); bp.inputs["Strength"].default_value = .8; bp.inputs["Distance"].default_value = .05; ad = new("Math", operation="ADD"); ml = new("Math", operation="MULTIPLY"); L.new(nz.outputs[0], ml.inputs[0]); L.new(sp.outputs[0], ml.inputs[1]); L.new(ml.outputs[0], ad.inputs[0]); L.new(sp.outputs[0], ad.inputs[1]); L.new(ad.outputs[0], bp.inputs["Height"]); L.new(bp.outputs[0], P.inputs["Normal"])
+    if G.get("name") == "space":            # seen from orbit: soft sea, white weather
+        rg.inputs["To Min"].default_value = .50; P.inputs["Specular IOR Level"].default_value = .28; mp = new("Mapping"); mp.inputs["Scale"].default_value = (1, 1, 2.4); L.new(co, mp.inputs["Vector"]); cl = new("TexNoise"); cl.inputs["Scale"].default_value = 1.7; cl.inputs["Detail"].default_value = 11; cl.inputs["Roughness"].default_value = .62; cl.inputs["Distortion"].default_value = .9; L.new(mp.outputs[0], cl.inputs["Vector"])
+        cr = new("MapRange"); cr.inputs["From Min"].default_value, cr.inputs["From Max"].default_value = .52, .68; L.new(cl.outputs[0], cr.inputs["Value"]); cm = new("Mix", data_type="RGBA"); L.new(cr.outputs[0], cm.inputs[0]); L.new(mx.outputs[2], cm.inputs[6]); cm.inputs[7].default_value = (.92, .94, .97, 1); L.new(cm.outputs[2], P.inputs["Base Color"])
     pl = prop("plates"); em = new("Emission"); em.inputs["Color"].default_value = (1, .33, .05, 1); m1 = new("Math", operation="MULTIPLY"); L.new(sp.outputs[1], m1.inputs[0]); L.new(pl.outputs["Fac"], m1.inputs[1])
     s = new("MixShader"); L.new(m1.outputs[0], s.inputs[0]); L.new(P.outputs[0], s.inputs[1]); em.inputs["Strength"].default_value = 2; L.new(em.outputs[0], s.inputs[2])
     e2 = new("Emission"); e2.inputs["Color"].default_value = (1, .25, .04, 1); m2 = new("Math", operation="MULTIPLY"); L.new(sp.outputs[2], m2.inputs[0]); L.new(pl.outputs["Fac"], m2.inputs[1]); L.new(m2.outputs[0], e2.inputs["Strength"]); ads = new("AddShader"); L.new(s.outputs[0], ads.inputs[0]); L.new(e2.outputs[0], ads.inputs[1])

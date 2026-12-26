@@ -17,20 +17,20 @@ GENRES = {
     "environment": dict(),
     # inside the body: wet tissue lit from behind, warm red dark, cyan rim
     "body": dict(size=(1080, 1920), spp=20, chunk=60, exposure=.22, world=((.05, .012, .018), (.12, .035, .045), (.75, .52, .50), .50), subsurface=1.7,
-        looks={"flesh": ("#c8323c", 0, .20, (.22, 11)), "skin": ("#d8926c", 0, .38, (.06, 60)), "bone": ("#efe3c6", 0, .36, (.12, 24)), "fat": ("#f3c86a", 0, .26, (.35, 11)), "jelly": ("#ff8fa0", 0, .08, None), "ceramic": ("#f1ece8", 0, .12, None)},
-        lights=(((-4.5, -7, 6.5), 3.6, 900, (1, .90, .84)), ((6.5, 4.5, 3.8), 3, 1300, (1, .38, .30)), ((-6.5, 5, 1.8), 2.6, 800, (.25, .75, .95)), ((4, -8, 0), 5, 150, (1, .82, .78))),
+        looks={"flesh": ("#b3222c", 0, .30, (.16, 13)), "skin": ("#d8926c", 0, .38, (.06, 60)), "bone": ("#efe3c6", 0, .36, (.12, 24)), "fat": ("#f3c86a", 0, .26, (.35, 11)), "jelly": ("#ff8fa0", 0, .08, None), "ceramic": ("#f1ece8", 0, .12, None)},
+        lights=(((-4.5, -7, 6.5), 3.6, 900, (1, .90, .84)), ((6.5, 5.5, 3.8), 3, 1000, (1, .38, .30)), ((-6.5, 6, 1.8), 2.6, 420, (.30, .75, .95)), ((4, -8, 0), 5, 150, (1, .82, .78))),
         bg=((.022, .006, .012), (.165, .030, .042), (.55, .44)), bloom=((3, .30), (12, .30), (34, .28)), sharpen=.25, vignette=.36, grain=.002, filter=1.25, field=(.2, .85, .95),
         sound=dict(bed=("pulse", .8), move=("whoomp", .25), swap={"swish": "whoomp", "grind": "whoomp"}, gain=1.0, low=1.0)),
     # one hard sun, black shadows, stars; slow and wide
     "space": dict(size=(1080, 1920), spp=20, chunk=60, exposure=.30, world=((.001, .001, .002), (.002, .003, .006), (.006, .009, .016), .6),
         looks={"rock": ("#77706a", 0, .92, (.9, 5)), "metalrock": ("#83715f", .25, .62, (.8, 7)), "steel": ("#c9d0da", 1, .22, None), "gold": ("#f0b03c", 1, .26, (.25, 22)), "plastic": ("#d9dee6", 0, .4, None)},
-        lights=(((-8.5, -5.5, 4.2), .9, 3300, (1, .95, .88)), ((8, 5.5, 1.0), 2.5, 260, (.25, .42, 1))),
+        lights=(((-9.4, .6, 3.2), .9, 2900, (1, .95, .88)), ((8, 5.5, 1.0), 2.5, 300, (.25, .42, 1)), ((3, -9, -1), 6, 40, (.5, .62, 1))),
         bg=((.0016, .0022, .0060), (.022, .016, .052), (.70, .34)), back="stars", bloom=((3, .34), (12, .34), (44, .34)), sharpen=.35, vignette=.22, grain=0.0, filter=1.2, cam=dict(orbit=.6, push=.8), field=(.4, .5, 1),
         sound=dict(bed=("drone", 1.0), move=("whoomp", .20), swap={"swish": "whoomp", "bubbles": "glassy"}, gain=.9, low=1.0)),
     # outdoors at golden hour: warm key, green shade, out-of-focus lights behind
     "nature": dict(size=(1080, 1920), spp=20, chunk=60, exposure=.32, world=((.05, .065, .025), (.16, .19, .09), (.85, .84, .66), .62), subsurface=1.2,
         lights=(((-5.5, -6.5, 6.0), 3.0, 1250, (1, .82, .55)), ((6.5, 5.0, 5.0), 2.6, 1350, (1, .86, .50)), ((-7, 5, 2.5), 4, 380, (.55, .95, .60)), ((5, -8, .5), 6, 200, (.85, 1, .85))),
-        bg=((.012, .026, .016), (.120, .150, .052), (.60, .38)), back="bokeh", bloom=((3, .30), (12, .30), (36, .30)), sharpen=.3, vignette=.34, grain=.002, filter=1.2, field=(.95, .85, .3),
+        bg=((.022, .042, .024), (.250, .270, .085), (.60, .40)), back="bokeh", bloom=((3, .30), (12, .30), (36, .30)), sharpen=.3, vignette=.34, grain=.002, filter=1.2, field=(.95, .85, .3),
         sound=dict(bed=("birds", .42), move=("leaves", .24), swap={"swish": "leaves"}, gain=1.0, low=1.0)),
     # a clean lab: indigo studio, a fine floor grid, satin materials in clear colours
     "science": dict(size=(1080, 1920), spp=20, chunk=60, exposure=.25, world=((.030, .026, .062), (.085, .080, .170), (.70, .72, .98), .55), edge=dict(r=.010, color=(.9, .92, 1), metal=.25, emit=.03), line=.65,
