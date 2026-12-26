@@ -1,0 +1,1728 @@
+{
+"topic": "Why do volcanoes erupt?",
+"look": "studio",
+"objects": [
+{
+"id": "volcano",
+"kind": "volcano",
+"at": [
+0,
+0,
+0
+]
+},
+{
+"id": "earth",
+"kind": "earth",
+"scale": 1.9,
+"rot": [
+12,
+8,
+30
+]
+},
+{
+"id": "mantle",
+"kind": "block",
+"size": [
+5.0,
+2.36,
+2.5
+],
+"top": "rock",
+"layers": [
+[
+"#5a2a18",
+0.6
+],
+[
+"#7a3216",
+1
+],
+[
+"#96401a",
+1.2
+]
+],
+"at": [
+0,
+0,
+-0.37
+]
+},
+{
+"id": "seaplate",
+"kind": "slab",
+"path": [
+[
+-2.5,
+0
+],
+[
+-1.5,
+0
+],
+[
+-0.7,
+-0.05
+],
+[
+0,
+-0.42
+],
+[
+0.7,
+-1.15
+],
+[
+1.25,
+-1.95
+],
+[
+1.6,
+-2.6
+]
+],
+"thick": 0.36,
+"depth": 2.42
+},
+{
+"id": "land",
+"kind": "block",
+"size": [
+2.72,
+2.4,
+1.0
+],
+"top": "grass",
+"layers": [
+[
+"soil",
+0.3
+],
+[
+"#6b5446",
+1
+],
+[
+"#54443d",
+1.3
+]
+],
+"at": [
+1.14,
+0,
+0.3
+],
+"rest_on": [
+[
+-1.36,
+-0.12
+],
+[
+-1.14,
+-0.72
+],
+[
+-0.6,
+-1.1
+],
+[
+2,
+-1.1
+]
+],
+"features": [
+{
+"type": "peak",
+"at": [
+0.75,
+0.1
+],
+"h": 0.8,
+"r": 0.75,
+"crater": 0.12
+},
+{
+"type": "hill",
+"at": [
+0.0,
+0.7
+],
+"h": 0.3,
+"r": 0.7
+}
+]
+},
+{
+"id": "sea",
+"shape": "plate",
+"outline": [
+[
+-2.5,
+-0.3
+],
+[
+-0.42,
+-0.3
+],
+[
+-0.2,
+0.2
+],
+[
+-2.5,
+0.2
+]
+],
+"depth": 2.38,
+"round": 0.01,
+"material": "water"
+},
+{
+"id": "melt",
+"shape": "blob",
+"balls": [
+{
+"at": [
+0.95,
+-1.16,
+-0.98
+],
+"size": [
+0.5,
+0.26,
+0.34
+]
+},
+{
+"at": [
+1.35,
+-1.16,
+-1.05
+],
+"size": [
+0.55,
+0.28,
+0.4
+]
+},
+{
+"at": [
+1.7,
+-1.16,
+-0.9
+],
+"size": [
+0.5,
+0.26,
+0.36
+]
+}
+],
+"rods": [
+{
+"from": [
+1.4,
+-1.16,
+-0.9
+],
+"to": [
+1.8,
+-1.16,
+-0.2
+],
+"r": 0.09,
+"r2": 0.05
+}
+],
+"material": "lava"
+},
+{
+"id": "mantle2",
+"kind": "block",
+"size": [
+4.6,
+2.3,
+2.4
+],
+"top": "rock",
+"layers": [
+[
+"#6e2e16",
+0.5
+],
+[
+"#8a3a17",
+1
+],
+[
+"#a4481c",
+1.2
+]
+],
+"at": [
+0,
+0,
+-0.4
+]
+},
+{
+"id": "left",
+"kind": "slab",
+"path": [
+[
+-2.3,
+0.02
+],
+[
+-1.2,
+0
+],
+[
+-0.02,
+0.1
+]
+],
+"thick": 0.4,
+"depth": 2.4
+},
+{
+"id": "right",
+"kind": "slab",
+"path": [
+[
+0.02,
+0.1
+],
+[
+1.2,
+0
+],
+[
+2.3,
+0.02
+]
+],
+"thick": 0.4,
+"depth": 2.4
+},
+{
+"id": "upwell",
+"shape": "blob",
+"balls": [
+{
+"at": [
+0,
+-1.1,
+-0.75
+],
+"size": [
+1.7,
+0.5,
+0.8
+]
+},
+{
+"at": [
+0,
+-1.1,
+-2.0
+],
+"size": [
+0.7,
+0.4,
+1.1
+]
+}
+],
+"rods": [
+{
+"from": [
+0,
+-1.1,
+-2.4
+],
+"to": [
+0,
+-1.1,
+-0.6
+],
+"r": 0.26,
+"r2": 0.42
+},
+{
+"from": [
+0,
+-1.0,
+-0.52
+],
+"to": [
+0,
+1.0,
+-0.52
+],
+"r": 0.36,
+"r2": 0.36
+}
+],
+"melt": 0.25,
+"material": "lava"
+},
+{
+"id": "hawaii",
+"kind": "volcano",
+"style": "shield",
+"water": 0.1,
+"at": [
+0,
+0,
+0
+]
+},
+{
+"id": "mantle3",
+"kind": "block",
+"size": [
+5.0,
+2.3,
+2.3
+],
+"top": "rock",
+"layers": [
+[
+"#5a2a18",
+0.6
+],
+[
+"#7a3216",
+1
+],
+[
+"#96401a",
+1.2
+]
+],
+"at": [
+0,
+0,
+-0.42
+]
+},
+{
+"id": "plate",
+"kind": "slab",
+"path": [
+[
+-2.5,
+0
+],
+[
+0,
+0
+],
+[
+2.5,
+0
+]
+],
+"thick": 0.4,
+"depth": 2.36
+},
+{
+"id": "plume",
+"shape": "blob",
+"balls": [
+{
+"at": [
+0.9,
+-1.08,
+-0.62
+],
+"size": [
+1.35,
+0.5,
+0.42
+]
+}
+],
+"rods": [
+{
+"from": [
+0.9,
+-1.08,
+-2.6
+],
+"to": [
+0.9,
+-1.08,
+-0.7
+],
+"r": 0.2,
+"r2": 0.26
+},
+{
+"from": [
+0.9,
+-1.08,
+-0.6
+],
+"to": [
+0.9,
+-1.12,
+-0.06
+],
+"r": 0.1,
+"r2": 0.07
+}
+],
+"melt": 0.22,
+"material": "lava"
+},
+{
+"id": "sea3",
+"shape": "box",
+"size": [
+5.0,
+2.34,
+0.34
+],
+"round": 0.01,
+"at": [
+0,
+0,
+0.13
+],
+"material": "water"
+},
+{
+"id": "isle1",
+"kind": "block",
+"size": [
+1.56,
+1.56,
+0.04
+],
+"n": 60,
+"top": "grass",
+"features": [
+{
+"type": "peak",
+"at": [
+0,
+0
+],
+"h": 0.6,
+"r": 0.7644,
+"crater": 0.12,
+"steep": 1.3
+}
+],
+"at": [
+0.9,
+0.1,
+-0.03
+]
+},
+{
+"id": "isle2",
+"kind": "block",
+"size": [
+1.64,
+1.64,
+0.04
+],
+"n": 60,
+"top": "grass",
+"features": [
+{
+"type": "peak",
+"at": [
+0,
+0
+],
+"h": 0.72,
+"r": 0.8036,
+"crater": 0.12,
+"steep": 1.3
+}
+],
+"at": [
+0.9,
+0.1,
+-0.03
+]
+},
+{
+"id": "isle3",
+"kind": "block",
+"size": [
+1.72,
+1.72,
+0.04
+],
+"n": 60,
+"top": "rock",
+"features": [
+{
+"type": "peak",
+"at": [
+0,
+0
+],
+"h": 0.95,
+"r": 0.8428,
+"crater": 0.12,
+"steep": 1.3
+}
+],
+"at": [
+0.9,
+0.1,
+-0.03
+]
+}
+],
+"beats": [
+{
+"text": "Why does a mountain suddenly blast out glowing hot rock?",
+"label": "ERUPTION",
+"keys": [
+"blast",
+"glowing hot rock"
+],
+"camera": {
+"on": [
+"volcano"
+],
+"turn": -24,
+"tilt": 13,
+"room": [
+0,
+0,
+1.3
+],
+"zoom": 1.12,
+"move": "push"
+},
+"show": [
+"volcano"
+],
+"label_color": "orange",
+"do": [
+{
+"type": "burst",
+"from": "volcano.vent",
+"height": 2.0,
+"spread": 0.5,
+"count": 750,
+"at": 0
+},
+{
+"type": "plume",
+"from": "volcano.vent",
+"height": 3.0,
+"width": 1.15,
+"at": 0
+},
+{
+"type": "fill",
+"id": "volcano.rivers",
+"to": 0.8,
+"at": "blast",
+"secs": 2.4
+},
+{
+"type": "shake",
+"id": "volcano",
+"at": "blast",
+"secs": 1.6
+}
+]
+},
+{
+"text": "Deep underground, rock melts into MAGMA!",
+"label": "UNDERGROUND",
+"keys": [
+"Deep underground",
+"MAGMA"
+],
+"camera": {
+"on": [
+"volcano.chamber"
+],
+"turn": -10,
+"tilt": 6,
+"zoom": 0.8,
+"move": "push",
+"glide": 1.7
+},
+"label_color": "orange",
+"do": [
+{
+"type": "open",
+"id": "volcano",
+"at": 0,
+"secs": 1.5
+},
+{
+"type": "swarm",
+"around": "volcano.chamber",
+"space": [
+0.9,
+0.2,
+0.35
+],
+"kind": "heat",
+"count": 40,
+"rise": 0.5,
+"at": "melts"
+}
+]
+},
+{
+"text": "Earth's outer shell is broken into giant plates, and they creep along very slowly.",
+"label": "EARTH'S PLATES",
+"keys": [
+"outer shell",
+"giant plates",
+"very slowly"
+],
+"camera": {
+"on": [
+"earth"
+],
+"turn": 15,
+"tilt": 12,
+"zoom": 1.15,
+"move": "orbit"
+},
+"show": [
+"earth"
+],
+"hide": [
+"volcano"
+],
+"label_color": "blue",
+"do": [
+{
+"type": "spin",
+"id": "earth",
+"speed": -9,
+"at": 0
+},
+{
+"type": "glow",
+"id": "earth",
+"amount": 1,
+"at": "broken",
+"secs": 1.0
+}
+]
+},
+{
+"text": "Where one plate dives beneath another, water released from the sinking plate makes the rock above melt more easily... and magma forms!",
+"label": "PLATE DIVES UNDER",
+"keys": [
+"dives beneath",
+"water",
+"melt",
+"magma"
+],
+"camera": {
+"on": [
+"melt",
+"land"
+],
+"turn": -14,
+"tilt": 12,
+"zoom": 0.98,
+"move": "push"
+},
+"show": [
+"mantle",
+"seaplate",
+"land",
+"sea"
+],
+"hide": [
+"earth"
+],
+"label_color": "blue",
+"do": [
+{
+"type": "slide",
+"id": "seaplate",
+"by": 1.15,
+"at": 0
+},
+{
+"type": "flow",
+"from": [
+0.45,
+-1.25,
+-1.0
+],
+"to": [
+0.85,
+-1.25,
+-0.62
+],
+"kind": "water",
+"count": 22,
+"spread": 0.13,
+"size": 1.0,
+"at": "water"
+},
+{
+"type": "flow",
+"from": [
+0.9,
+-1.25,
+-1.55
+],
+"to": [
+1.3,
+-1.25,
+-1.02
+],
+"kind": "water",
+"count": 26,
+"spread": 0.16,
+"size": 1.0,
+"at": "water"
+},
+{
+"type": "show",
+"id": "melt",
+"at": "melt",
+"secs": 1.2
+},
+{
+"type": "flow",
+"from": [
+1.4,
+-1.25,
+-1.0
+],
+"to": [
+1.85,
+-1.25,
+0.2
+],
+"kind": "lava",
+"count": 16,
+"spread": 0.05,
+"size": 0.8,
+"at": "magma"
+}
+]
+},
+{
+"text": "Where plates pull apart, hot rock rises, the pressure drops, and some of it melts too.",
+"label": "PLATES PULL APART",
+"keys": [
+"pull apart",
+"hot rock rises",
+"pressure drops",
+"melts"
+],
+"camera": {
+"on": [
+"mantle2",
+"left",
+"right"
+],
+"turn": 14,
+"tilt": 20,
+"zoom": 1.32,
+"move": "push"
+},
+"show": [
+"mantle2",
+"left",
+"right",
+"upwell"
+],
+"hide": [
+"mantle",
+"seaplate",
+"land",
+"sea",
+"melt"
+],
+"label_color": "orange",
+"do": [
+{
+"type": "move",
+"id": "left",
+"by": [
+-0.42,
+0,
+0
+],
+"at": 0.05,
+"secs": 3.6
+},
+{
+"type": "move",
+"id": "right",
+"by": [
+0.42,
+0,
+0
+],
+"at": 0.05,
+"secs": 3.6
+},
+{
+"type": "flow",
+"from": [
+0,
+-1.4,
+-2.5
+],
+"to": [
+0,
+-1.35,
+-0.5
+],
+"kind": "heat",
+"count": 46,
+"spread": 0.3,
+"size": 0.8,
+"at": "hot"
+},
+{
+"type": "move",
+"id": "upwell",
+"by": [
+0,
+0,
+0.22
+],
+"at": "rises",
+"secs": 1.6
+},
+{
+"type": "burst",
+"from": [
+0,
+-0.9,
+0.15
+],
+"height": 0.35,
+"spread": 0.8,
+"count": 70,
+"size": 0.7,
+"at": "melts"
+}
+]
+},
+{
+"text": "Magma collects in a chamber under the surface.",
+"label": "MAGMA CHAMBER",
+"keys": [
+"Magma",
+"chamber"
+],
+"camera": {
+"on": [
+"volcano"
+],
+"turn": -20,
+"tilt": 9,
+"zoom": 1.15,
+"move": "push"
+},
+"show": [
+"volcano"
+],
+"hide": [
+"mantle2",
+"left",
+"right",
+"upwell"
+],
+"label_color": "orange",
+"do": [
+{
+"type": "open",
+"id": "volcano",
+"at": 0,
+"secs": 0.01
+},
+{
+"type": "fill",
+"id": "volcano.rivers",
+"to": 0,
+"at": 0,
+"secs": 0.01
+},
+{
+"type": "fill",
+"id": "volcano.conduit",
+"from": 0,
+"to": 0.12,
+"at": 0,
+"secs": 0.6
+},
+{
+"type": "fill",
+"id": "volcano.chamber",
+"from": 0.05,
+"to": 1,
+"at": 0.05,
+"secs": 2.2
+},
+{
+"type": "flow",
+"path": [
+[
+-1.2,
+-0.3,
+-2.6
+],
+[
+-0.5,
+-0.3,
+-2.2
+],
+[
+0,
+-0.3,
+-1.8
+]
+],
+"kind": "lava",
+"count": 16,
+"spread": 0.14,
+"at": 0
+},
+{
+"type": "flow",
+"path": [
+[
+1.2,
+-0.3,
+-2.6
+],
+[
+0.6,
+-0.3,
+-2.2
+],
+[
+0.1,
+-0.3,
+-1.8
+]
+],
+"kind": "lava",
+"count": 16,
+"spread": 0.14,
+"at": 0
+}
+]
+},
+{
+"text": "Then the pressure builds and builds...",
+"label": "PRESSURE BUILDING",
+"keys": [
+"pressure",
+"builds"
+],
+"camera": {
+"on": [
+"volcano.chamber"
+],
+"turn": -6,
+"tilt": 5,
+"zoom": 0.86,
+"move": "push"
+},
+"label_color": "red",
+"do": [
+{
+"type": "pulse",
+"id": "volcano.chamber",
+"amount": 0.16,
+"rate": 2.0,
+"at": "pressure"
+},
+{
+"type": "glow",
+"id": "volcano.chamber",
+"color": "#ffb030",
+"amount": 0.45,
+"at": "builds",
+"secs": 1.6
+},
+{
+"type": "fill",
+"id": "volcano.conduit",
+"to": 0.45,
+"at": "builds",
+"secs": 1.6
+},
+{
+"type": "shake",
+"id": "volcano",
+"secs": 2.2,
+"at": "builds",
+"amount": 0.7
+}
+]
+},
+{
+"text": "until the magma bursts through the crust!",
+"label": "ERUPTION",
+"keys": [
+"bursts",
+"crust"
+],
+"camera": {
+"on": [
+"volcano"
+],
+"turn": 10,
+"tilt": 10,
+"zoom": 1.2,
+"room": [
+0,
+0,
+1.4
+],
+"move": "pull",
+"glide": 0.9
+},
+"label_color": "orange",
+"do": [
+{
+"type": "fill",
+"id": "volcano.conduit",
+"to": 1,
+"at": "magma",
+"secs": 0.55,
+"ease": "in"
+},
+{
+"type": "burst",
+"from": "volcano.vent",
+"height": 2.6,
+"spread": 0.5,
+"count": 750,
+"at": "bursts",
+"beats": 1
+},
+{
+"type": "plume",
+"from": "volcano.vent",
+"height": 3.0,
+"width": 1.15,
+"at": "bursts",
+"beats": 1
+},
+{
+"type": "shake",
+"id": "volcano",
+"at": "bursts",
+"secs": 1.5,
+"amount": 1.6
+},
+{
+"type": "glow",
+"id": "volcano.chamber",
+"amount": 0,
+"at": "crust"
+}
+]
+},
+{
+"text": "Magma also holds gas.",
+"label": "GAS IN THE MAGMA",
+"keys": [
+"gas"
+],
+"camera": {
+"on": [
+"volcano.chamber"
+],
+"turn": 4,
+"tilt": 2,
+"zoom": 1.15,
+"move": "push"
+},
+"label_color": "blue",
+"do": [
+{
+"type": "swarm",
+"around": [
+0,
+-0.44,
+-1.74
+],
+"space": [
+1.0,
+0.12,
+0.36
+],
+"kind": "gas",
+"count": 70,
+"size": 0.75,
+"rise": 0.3,
+"at": 0
+}
+]
+},
+{
+"text": "When the magma rises and the pressure drops, that gas expands and pushes the magma forward!",
+"label": "GAS EXPANDS",
+"keys": [
+"pressure drops",
+"gas expands",
+"pushes"
+],
+"camera": {
+"on": [
+"volcano.conduit"
+],
+"turn": -12,
+"tilt": 4,
+"zoom": 0.8,
+"move": "rise"
+},
+"label_color": "blue",
+"do": [
+{
+"type": "swarm",
+"around": [
+0,
+-0.44,
+-1.74
+],
+"space": [
+1.0,
+0.12,
+0.36
+],
+"kind": "gas",
+"count": 60,
+"size": 0.75,
+"rise": 0.5,
+"at": 0
+},
+{
+"type": "flow",
+"path": [
+[
+0,
+-0.3,
+-1.5
+],
+[
+0.05,
+-0.17,
+-0.87
+],
+[
+-0.03,
+-0.16,
+0
+],
+[
+0.02,
+-0.17,
+0.9
+],
+[
+0,
+-0.1,
+1.42
+]
+],
+"kind": "gas",
+"count": 34,
+"spread": 0.05,
+"size": 0.62,
+"grow": 1.9,
+"speed": 1.5,
+"at": 0
+},
+{
+"type": "pulse",
+"id": "volcano.conduit",
+"amount": 0.1,
+"rate": 1.6,
+"at": "expands"
+}
+]
+},
+{
+"text": "Lava, ash, and gases escape through an opening called a vent.",
+"label": "VENT",
+"keys": [
+"Lava, ash",
+"gases",
+"vent"
+],
+"camera": {
+"on": [
+"volcano.vent"
+],
+"turn": -26,
+"tilt": 24,
+"size": 1.0,
+"room": [
+0,
+0,
+0.9
+],
+"move": "orbit"
+},
+"label_color": "orange",
+"do": [
+{
+"type": "burst",
+"from": "volcano.vent",
+"height": 1.5,
+"spread": 0.5,
+"count": 750,
+"at": 0
+},
+{
+"type": "plume",
+"from": "volcano.vent",
+"height": 3.0,
+"width": 1.15,
+"at": 0
+},
+{
+"type": "plume",
+"from": "volcano.vent",
+"kind": "steam",
+"height": 2.2,
+"width": 0.6,
+"rate": 5,
+"lean": -0.5,
+"at": "gases"
+},
+{
+"type": "fill",
+"id": "volcano.rivers",
+"to": 0.6,
+"at": 0,
+"secs": 3
+}
+]
+},
+{
+"text": "Not every eruption is a giant bang, though!",
+"label": "TWO KINDS OF ERUPTION",
+"keys": [
+"Not every",
+"giant bang"
+],
+"camera": {
+"on": [
+"volcano"
+],
+"turn": 22,
+"tilt": 12,
+"zoom": 1.12,
+"room": [
+0,
+0,
+0.8
+],
+"move": "pull"
+},
+"do": [
+{
+"type": "color",
+"id": "volcano.rivers",
+"color": "#241f20",
+"at": "eruption",
+"secs": 1.6
+}
+]
+},
+{
+"text": "Runny lava with little gas flows out calmly, like in Hawaii.",
+"label": "CALM LAVA \u00b7 HAWAII",
+"keys": [
+"Runny lava",
+"calmly",
+"Hawaii"
+],
+"camera": {
+"on": [
+"hawaii"
+],
+"turn": -14,
+"tilt": 27,
+"zoom": 1.2,
+"move": "push"
+},
+"show": [
+"hawaii"
+],
+"hide": [
+"volcano"
+],
+"label_color": "orange",
+"do": [
+{
+"type": "fill",
+"id": "hawaii.rivers",
+"from": 0,
+"to": 1,
+"at": 0,
+"secs": 3.2
+},
+{
+"type": "burst",
+"from": "hawaii.vent",
+"height": 0.28,
+"spread": 0.6,
+"count": 60,
+"size": 0.7,
+"at": 0
+},
+{
+"type": "plume",
+"from": [
+1.15,
+-1.35,
+0.1
+],
+"kind": "steam",
+"height": 0.7,
+"width": 0.34,
+"rate": 12,
+"at": 0.15
+},
+{
+"type": "plume",
+"from": [
+-0.75,
+-1.4,
+0.1
+],
+"kind": "steam",
+"height": 0.7,
+"width": 0.34,
+"rate": 12,
+"at": 0.15
+}
+]
+},
+{
+"text": "Sticky magma often cools and hardens deep down before it ever reaches the surface.",
+"label": "HARDENS UNDERGROUND",
+"keys": [
+"Sticky magma",
+"cools",
+"hardens"
+],
+"camera": {
+"on": [
+"volcano.chamber"
+],
+"turn": 12,
+"tilt": 5,
+"zoom": 0.74,
+"move": "push"
+},
+"show": [
+"volcano"
+],
+"hide": [
+"hawaii"
+],
+"do": [
+{
+"type": "fill",
+"id": "volcano.rivers",
+"to": 0,
+"at": 0,
+"secs": 0.01
+},
+{
+"type": "fill",
+"id": "volcano.conduit",
+"from": 0.1,
+"to": 0.42,
+"at": 0,
+"secs": 1.4
+},
+{
+"type": "color",
+"id": "volcano.chamber",
+"color": "#6b6266",
+"at": "cools",
+"secs": 1.8
+},
+{
+"type": "color",
+"id": "volcano.conduit",
+"color": "#5f575b",
+"at": "cools",
+"secs": 1.5
+}
+]
+},
+{
+"text": "Some volcanoes even form far from plate edges... the Hawaiian Islands are thought to have grown as a plate moved over a hotspot!",
+"label": "HOTSPOT",
+"keys": [
+"far from plate edges",
+"Hawaiian Islands",
+"hotspot"
+],
+"camera": {
+"on": [
+"mantle3",
+"plate"
+],
+"turn": -16,
+"tilt": 24,
+"zoom": 1.25,
+"move": "orbit"
+},
+"show": [
+"mantle3",
+"plate",
+"plume",
+"sea3"
+],
+"hide": [
+"volcano"
+],
+"label_color": "orange",
+"do": [
+{
+"type": "slide",
+"id": "plate",
+"by": -2.1,
+"at": "Hawaiian",
+"ease": "linear"
+},
+{
+"type": "flow",
+"from": [
+0.9,
+-1.4,
+-2.6
+],
+"to": [
+0.9,
+-1.4,
+-0.6
+],
+"kind": "heat",
+"count": 40,
+"spread": 0.2,
+"size": 0.8,
+"at": 0
+},
+{
+"type": "show",
+"id": "isle1",
+"at": "form"
+},
+{
+"type": "move",
+"id": "isle1",
+"by": [
+-2.35,
+0,
+-0.1
+],
+"at": "Hawaiian",
+"secs": 4.0,
+"ease": "linear"
+},
+{
+"type": "show",
+"id": "isle2",
+"at": "Islands"
+},
+{
+"type": "move",
+"id": "isle2",
+"by": [
+-1.2,
+0,
+-0.05
+],
+"at": "thought",
+"secs": 2.6,
+"ease": "linear"
+},
+{
+"type": "show",
+"id": "isle3",
+"at": "plate moved"
+},
+{
+"type": "burst",
+"from": [
+0.9,
+0.1,
+0.8
+],
+"height": 0.5,
+"spread": 0.5,
+"count": 80,
+"size": 0.7,
+"at": "moved"
+}
+]
+},
+{
+"text": "So why do volcanoes erupt? Because rock melts into magma, pressure builds, and gas pushes it out!",
+"label": "THAT'S WHY VOLCANOES ERUPT",
+"keys": [
+"rock melts",
+"pressure builds",
+"gas pushes it out"
+],
+"camera": {
+"on": [
+"volcano"
+],
+"turn": -18,
+"tilt": 10,
+"zoom": 1.2,
+"room": [
+0,
+0,
+1.3
+],
+"move": "push"
+},
+"show": [
+"volcano"
+],
+"hide": [
+"mantle3",
+"plate",
+"plume",
+"sea3",
+"isle1",
+"isle2",
+"isle3"
+],
+"label_color": "orange",
+"do": [
+{
+"type": "color",
+"id": "volcano.chamber",
+"at": 0,
+"secs": 0.01
+},
+{
+"type": "color",
+"id": "volcano.conduit",
+"at": 0,
+"secs": 0.01
+},
+{
+"type": "color",
+"id": "volcano.rivers",
+"at": 0,
+"secs": 0.01
+},
+{
+"type": "fill",
+"id": "volcano.conduit",
+"from": 0,
+"to": 0.1,
+"at": 0,
+"secs": 0.1
+},
+{
+"type": "fill",
+"id": "volcano.chamber",
+"from": 0.1,
+"to": 1,
+"at": "rock",
+"secs": 1.1
+},
+{
+"type": "pulse",
+"id": "volcano.chamber",
+"amount": 0.14,
+"rate": 2.2,
+"at": "pressure",
+"secs": 1.4
+},
+{
+"type": "glow",
+"id": "volcano.chamber",
+"color": "#ffb030",
+"amount": 0.4,
+"at": "pressure"
+},
+{
+"type": "swarm",
+"around": [
+0,
+-0.44,
+-1.74
+],
+"space": [
+1.0,
+0.12,
+0.36
+],
+"kind": "gas",
+"count": 60,
+"size": 0.8,
+"rise": 0.5,
+"at": "gas"
+},
+{
+"type": "fill",
+"id": "volcano.conduit",
+"to": 1,
+"at": "gas",
+"secs": 0.75,
+"ease": "in"
+},
+{
+"type": "burst",
+"from": "volcano.vent",
+"height": 2.7,
+"spread": 0.5,
+"count": 750,
+"at": "pushes",
+"beats": 2
+},
+{
+"type": "plume",
+"from": "volcano.vent",
+"height": 3.0,
+"width": 1.15,
+"at": "pushes",
+"beats": 2
+},
+{
+"type": "shake",
+"id": "volcano",
+"at": "pushes",
+"secs": 1.6,
+"amount": 1.6
+},
+{
+"type": "fill",
+"id": "volcano.rivers",
+"to": 0.75,
+"at": "out",
+"secs": 1.6
+}
+]
+}
+]
+}

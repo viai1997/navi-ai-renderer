@@ -1,0 +1,119 @@
+"""Materials for the 3D explainer kit (Blender nodes)."""
+import bpy
+
+from looks_rgb import rgb
+
+
+#        colour      metal rough  bump(strength, scale)  extra
+LOOKS = {
+    "copper": ("#d9763c", 1, .24, None), "gold": ("#f0b541", 1, .22, None), "steel": ("#c3cad4", 1, .27, None), "iron": ("#5b626d", 1, .42, (.12, 14)),
+    "plastic": ("#dfe5ee", 0, .32, None), "ceramic": ("#eef1f5", 0, .14, None), "rubber": ("#1b1f26", 0, .62, None), "dark": ("#161c26", .2, .38, None),
+    "screen": ("#0c1724", 0, .08, None), "paper": ("#efe9dc", 0, .85, None), "fabric": ("#5577aa", 0, .95, (.25, 60)),
+    "wood": ("#8a5a34", 0, .55, (.2, 9)), "rock": ("#6d6762", 0, .88, (.7, 5)), "soil": ("#5a3a25", 0, .95, (.8, 9)), "sand": ("#d9b27a", 0, .95, (.3, 40)),
+    "metalrock": ("#7a6a5c", .3, .6, (.6, 7)), "leaf": ("#4f9d3a", 0, .5, (.15, 14)), "bark": ("#5e4531", 0, .9, (.9, 8)),
+    "skin": ("#d99a78", 0, .48, (.05, 45)), "flesh": ("#c9434a", 0, .35, (.18, 9)), "bone": ("#ece2c8", 0, .5, (.1, 20)), "fat": ("#f1cf7a", 0, .42, (.3, 9)),
+    "fur": ("#c78442", 0, .95, (.9, 34)), "feather": ("#e8e2d6", 0, .8, (.4, 30)), "scale": ("#4f8fae", .25, .35, (.35, 26)), "food": ("#e0a050", 0, .5, (.3, 12)),
+    "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, (.5, 3)),
+    "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None),
+    "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "earth": ("#2f7de1", 0, .5, None),
+}
+CLEAR = {"glass", "water", "ice", "jelly"}
+SOFT = {"skin", "flesh", "fat", "jelly", "cloud", "food", "leaf", "snow", "ice"}
+_cache = {}
+
+
+def material(name, color=None, fillable=False, earth=None):
+    """Every material understands four object properties that the story can animate:
+    object colour rgb+a = glow colour and amount, 'tint' (r,g,b) + 'tintf' = change of colour, 'fill' = how much is there."""
+    name = name if name in LOOKS else "plastic"
+    c = rgb(color) if color is not None else rgb(LOOKS[name][0]); key = (name, tuple(round(x, 4) for x in c), fillable)
+    if key in _cache: return _cache[key]
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links
+    out, P = N["Material Output"], N["Principled BSDF"]; _, metal, rough, bmp = LOOKS[name]
+    new = lambda t, **k: _set(N.new("ShaderNode" + t), k)
+    P.inputs["Metallic"].default_value = metal; P.inputs["Roughness"].default_value = rough; P.inputs["Base Color"].default_value = (*c, 1)
+    co = new("TexCoord").outputs["Object"]; prop = lambda n: new("Attribute", attribute_type="OBJECT", attribute_name=n)
+    bump = None
+    if bmp:
+        tx = new("TexNoise"); tx.inputs["Scale"].default_value = bmp[1]; tx.inputs["Detail"].default_value = 5; L.new(co, tx.inputs["Vector"])
+        bump = new("Bump"); bump.inputs["Strength"].default_value = bmp[0]; bump.inputs["Distance"].default_value = .06; L.new(tx.outputs[0], bump.inputs["Height"]); L.new(bump.outputs[0], P.inputs["Normal"])
+        if name not in ("vcol", "water", "cloud", "snow"):          # gentle colour variation, so nothing looks like flat plastic
+            r = new("ValToRGB"); r.color_ramp.elements[0].color = (*[x * .62 for x in c], 1); r.color_ramp.elements[1].color = (*[min(1, x * 1.25) for x in c], 1)
+            r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = .32, .68; L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], P.inputs["Base Color"])
+    if name in SOFT:
+        P.inputs["Subsurface Weight"].default_value = .35 if name != "leaf" else .1; P.inputs["Subsurface Radius"].default_value = (.12, .06, .04); P.inputs["Subsurface Scale"].default_value = .5
+    if name in ("plastic", "ceramic", "screen", "flesh"): P.inputs["Coat Weight"].default_value = .4; P.inputs["Coat Roughness"].default_value = .12
+    sh = P.outputs[0]
+    if name == "vcol":
+        a = new("Attribute", attribute_name="Col"); L.new(a.outputs["Color"], P.inputs["Base Color"])
+    if name in CLEAR:                       # thin clear shell: cheap, and what is inside stays easy to see
+        tr = new("BsdfTransparent"); tr.inputs[0].default_value = (*[.55 + .45 * x ** .5 for x in c], 1); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .32
+        mp = new("MapRange"); a, b = {"glass": (.05, .75), "water": (.42, .95), "ice": (.45, .95), "jelly": (.35, .92)}[name]
+        mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = a, b; L.new(lw.outputs["Facing"], mp.inputs["Value"])
+        mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
+    if name in ("glow", "lava", "sun"):
+        em = new("Emission"); tm = prop("time")
+        if name == "glow": em.inputs["Color"].default_value = (*c, 1); em.inputs["Strength"].default_value = 1.8
+        else:                               # slowly churning: dark crust, orange, yellow-white
+            tx = new("TexNoise", noise_dimensions="4D"); tx.inputs["Scale"].default_value = 1.9 if name == "lava" else 3; tx.inputs["Detail"].default_value = 6; tx.inputs["Distortion"].default_value = .7
+            L.new(co, tx.inputs["Vector"]); ml = new("Math", operation="MULTIPLY"); ml.inputs[1].default_value = .22; L.new(tm.outputs["Fac"], ml.inputs[0]); L.new(ml.outputs[0], tx.inputs["W"])
+            r = new("ValToRGB"); e = r.color_ramp.elements; e[0].position, e[0].color = .34, (.05, .004, .002, 1); e[1].position, e[1].color = .72, (1, .50, .05, 1)
+            for p, q in ((.44, (.50, .022, .002, 1)), (.56, (1, .13, .006, 1))): k = e.new(p); k.color = q
+            L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], em.inputs["Color"]); em.inputs["Strength"].default_value = 1.5 if name == "lava" else 2.2
+        sh = em.outputs[0]
+    if name == "earth": sh = _earth(new, L, P, earth, prop)
+    # change of colour (magma cooling, leaves turning)
+    tp = new("BsdfPrincipled"); tp.inputs["Roughness"].default_value = max(.45, rough); t, tf = prop("tint"), prop("tintf"); L.new(t.outputs["Color"], tp.inputs["Base Color"])
+    if bump is None and name in ("lava", "sun"):
+        tx = new("TexNoise"); tx.inputs["Scale"].default_value = 6; tx.inputs["Detail"].default_value = 5; L.new(co, tx.inputs["Vector"]); bump = new("Bump"); bump.inputs["Strength"].default_value = .7; bump.inputs["Distance"].default_value = .06; L.new(tx.outputs[0], bump.inputs["Height"])
+    if bump: L.new(bump.outputs[0], tp.inputs["Normal"])
+    mx = new("MixShader"); L.new(tf.outputs["Fac"], mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(tp.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
+    # glow on top
+    oi = new("ObjectInfo"); em = new("Emission"); em.inputs["Strength"].default_value = 1.6; L.new(oi.outputs["Color"], em.inputs["Color"]); al = oi.outputs["Alpha"]
+    mx = new("MixShader"); L.new(al, mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
+    if fillable:
+        a, fl = new("Attribute", attribute_name="s"), prop("fill"); lt = new("Math", operation="LESS_THAN"); L.new(a.outputs["Fac"], lt.inputs[0]); L.new(fl.outputs["Fac"], lt.inputs[1])
+        tr = new("BsdfTransparent"); mx = new("MixShader"); L.new(lt.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
+    L.new(sh, out.inputs["Surface"]); m.cycles.emission_sampling = "NONE" if name not in ("glow", "lava", "sun") else "FRONT"
+    _cache[key] = m; return m
+
+
+def _earth(new, L, P, img, prop):
+    uv = new("UVMap"); tx = new("TexImage"); tx.image = img; tx.image.colorspace_settings.name = "Non-Color"; L.new(uv.outputs[0], tx.inputs[0]); sp = new("SeparateColor"); L.new(tx.outputs[0], sp.inputs[0])
+    co = new("TexCoord").outputs["Object"]; nz = new("TexNoise"); nz.inputs["Scale"].default_value = 3.1; nz.inputs["Detail"].default_value = 8; L.new(co, nz.inputs["Vector"])
+    ld = new("ValToRGB"); e = ld.color_ramp.elements; e[0].position, e[0].color = .38, (.045, .15, .035, 1); e[1].position, e[1].color = .64, (.42, .30, .14, 1); k = e.new(.52); k.color = (.13, .23, .06, 1); L.new(nz.outputs[0], ld.inputs[0])
+    sea = new("ValToRGB"); e = sea.color_ramp.elements; e[0].color = (.006, .05, .17, 1); e[1].color = (.015, .13, .34, 1); L.new(nz.outputs[0], sea.inputs[0])
+    mx = new("Mix", data_type="RGBA"); L.new(sp.outputs[0], mx.inputs[0]); L.new(sea.outputs[0], mx.inputs[6]); L.new(ld.outputs[0], mx.inputs[7]); L.new(mx.outputs[2], P.inputs["Base Color"])
+    rg = new("MapRange"); rg.inputs["To Min"].default_value, rg.inputs["To Max"].default_value = .28, .85; L.new(sp.outputs[0], rg.inputs[0]); L.new(rg.outputs[0], P.inputs["Roughness"])
+    bp = new("Bump"); bp.inputs["Strength"].default_value = .8; bp.inputs["Distance"].default_value = .05; ad = new("Math", operation="ADD"); ml = new("Math", operation="MULTIPLY"); L.new(nz.outputs[0], ml.inputs[0]); L.new(sp.outputs[0], ml.inputs[1]); L.new(ml.outputs[0], ad.inputs[0]); L.new(sp.outputs[0], ad.inputs[1]); L.new(ad.outputs[0], bp.inputs["Height"]); L.new(bp.outputs[0], P.inputs["Normal"])
+    pl = prop("plates"); em = new("Emission"); em.inputs["Color"].default_value = (1, .33, .05, 1); m1 = new("Math", operation="MULTIPLY"); L.new(sp.outputs[1], m1.inputs[0]); L.new(pl.outputs["Fac"], m1.inputs[1])
+    s = new("MixShader"); L.new(m1.outputs[0], s.inputs[0]); L.new(P.outputs[0], s.inputs[1]); em.inputs["Strength"].default_value = 2; L.new(em.outputs[0], s.inputs[2])
+    e2 = new("Emission"); e2.inputs["Color"].default_value = (1, .25, .04, 1); m2 = new("Math", operation="MULTIPLY"); L.new(sp.outputs[2], m2.inputs[0]); L.new(pl.outputs["Fac"], m2.inputs[1]); L.new(m2.outputs[0], e2.inputs["Strength"]); ads = new("AddShader"); L.new(s.outputs[0], ads.inputs[0]); L.new(e2.outputs[0], ads.inputs[1])
+    return ads.outputs[0]
+
+
+def points(name, color, alpha=1.0):
+    """Material for point clouds."""
+    key = ("pt", name, tuple(round(x, 4) for x in color))
+    if key in _cache: return _cache[key]
+    m = bpy.data.materials.new("pt" + name); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links; out, P = N["Material Output"], N["Principled BSDF"]
+    new = lambda t, **k: _set(N.new("ShaderNode" + t), k)
+    if name.startswith("lava"):             # lava0 = cooling, lava1 = red-orange, lava2 = yellow-hot (point clouds cannot carry a colour per point)
+        c, e = ((.12, .012, .004), .8) if name == "lava0" else ((1, .115, .004), .95) if name == "lava1" else ((1, .40, .015), 1.05)
+        em = new("Emission"); em.inputs["Strength"].default_value = e; lw = new("LayerWeight"); lw.inputs[0].default_value = .5; r = new("ValToRGB"); q = r.color_ramp.elements
+        q[0].position, q[0].color = .15, (*[min(1, x * (1.5 if i else 1)) for i, x in enumerate(c)], 1); q[1].position, q[1].color = .85, (c[0] * .55, c[1] * .18, c[2] * .2, 1)      # hot middle, darker rim: reads as a round drop
+        L.new(lw.outputs["Facing"], r.inputs[0]); L.new(r.outputs[0], em.inputs["Color"]); L.new(em.outputs[0], out.inputs[0])
+    elif name == "glow":
+        em = new("Emission"); em.inputs["Color"].default_value = (*color, 1); em.inputs["Strength"].default_value = 1.9; L.new(em.outputs[0], out.inputs[0])
+    elif name in ("bubble", "water"):       # bright rim, see-through middle
+        P.inputs["Base Color"].default_value = (*color, 1); P.inputs["Roughness"].default_value = .06; P.inputs["Emission Color"].default_value = (*color, 1); P.inputs["Emission Strength"].default_value = .55 if name == "bubble" else .25
+        lw = new("LayerWeight"); lw.inputs[0].default_value = .4; mp = new("MapRange"); mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = (.22, 1) if name == "bubble" else (.6, 1); L.new(lw.outputs["Facing"], mp.inputs[0])
+        tr = new("BsdfTransparent"); mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(P.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs[0])
+    else:
+        P.inputs["Base Color"].default_value = (*color, 1); P.inputs["Roughness"].default_value = .4 if name == "ball" else .95
+    m.cycles.emission_sampling = "NONE"; _cache[key] = m; return m
+
+
+def _set(n, k):
+    for a, b in k.items(): setattr(n, a, b)
+    return n
