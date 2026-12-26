@@ -19,6 +19,8 @@ def main():
     else:
         import check
         plan = check.read(get("story"))
+        if isinstance(plan.get("file"), str):       # {"file": "volcano"} = a finished plan kept in stage3d/examples
+            plan = json.load(open(os.path.join(HERE, "examples", os.path.basename(plan["file"]) + ".json")))
     script = get("script") or " ".join(b["text"] for b in plan["beats"]); open("script.txt", "w").write(script)
     if j.get("voice_id"):
         from render_job import gdrive_download
