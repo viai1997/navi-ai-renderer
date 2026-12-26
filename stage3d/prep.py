@@ -2,7 +2,7 @@
 python prep.py job.json   (job: plan/words paths for tests, or script_b64, story_b64, voice_id, music_id as Make sends them)"""
 import base64, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
-FPS, CHUNK = 24, int(os.environ.get("CHUNK_FRAMES", "150"))
+FPS, CHUNK = 24, int(os.environ.get("CHUNK_FRAMES", "100"))
 
 
 def audio(event):
