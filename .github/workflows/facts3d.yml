@@ -16,7 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: l
-        run: echo "list=$(jq -c '[.[] | {id: .video_id, job: (. | tojson)}]' stage3d/tests/run.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "list=$(jq -c '[.[] | {id: .video_id, job: (. | tojson)}]' stage3d/tests/run.json)" >> "$GITHUB_OUTPUT"
 
   prep:
     needs: jobs
@@ -43,7 +44,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {pattern: prep-*, path: p, merge-multiple: true}
       - id: c
-        run: echo "chunks=$(jq -c -s 'add' p/chunks-*.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "chunks=$(jq -c -s 'add' p/chunks-*.json)" >> "$GITHUB_OUTPUT"
 
   scenes:
     needs: list
