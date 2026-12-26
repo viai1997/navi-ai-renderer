@@ -2,7 +2,7 @@ name: Render ASK JINNY video
 
 on:
   repository_dispatch:
-    types: [render]
+    types: [render, render2d]          # render: weekly specials and explainers only, the daily videos go to facts3d.yml; render2d: the flat look, also the fallback
   workflow_dispatch:
     inputs:
       video_id: {description: "Video ID", required: true, default: "test"}
@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   render:
+    if: github.event.action != 'render' || github.event.client_payload.long_job || contains(github.event.client_payload.video_id, 'EXPLAIN') || contains(github.event.client_payload.video_id, 'SPECIAL')
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

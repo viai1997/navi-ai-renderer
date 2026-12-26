@@ -1,11 +1,12 @@
 name: Facts video in 3D
 
 # prep: word timing and checks -> scenes: Blender on many free runners at once -> film: captions, sound, release
-# Make sends event "render3d" (same fields as "render"). If anything fails, "plain" sends the job on to the flat
-# renderer (render.yml), so there is a video every day. Works from the default branch only; the push part is for tests.
+# Make sends event "render". If anything fails, "plain" sends the job on to the flat renderer (render.yml, event
+# "render2d"), so there is a video every day. Works from the default branch only; the push part is for tests.
+# Way back to the flat look: take "render" out below and give render.yml back its plain "render" (drop its "if").
 on:
   repository_dispatch:
-    types: [render3d]
+    types: [render]
   push:
     branches: [feature/3d-explainer]
     paths: [stage3d/tests/run.json]
@@ -15,6 +16,7 @@ permissions:
 
 jobs:
   jobs:
+    if: github.event_name == 'push' || !(github.event.client_payload.long_job || contains(github.event.client_payload.video_id, 'EXPLAIN') || contains(github.event.client_payload.video_id, 'SPECIAL'))
     runs-on: ubuntu-latest
     outputs: {list: "${{ steps.l.outputs.list }}"}
     steps:
@@ -114,11 +116,11 @@ jobs:
           python stage3d/tell_make.py
 
   plain:                                 # the 3D film could not be made: let the flat renderer make the day's video
-    needs: [prep, list, scenes, film]
-    if: failure() && github.event_name == 'repository_dispatch'
+    needs: [jobs, prep, list, scenes, film]
+    if: failure() && github.event_name == 'repository_dispatch' && needs.jobs.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          jq '{event_type: "render", client_payload: (.client_payload | .story_b64 = "")}' "$GITHUB_EVENT_PATH" > b.json
+          jq '{event_type: "render2d", client_payload: (.client_payload | if ((.story_b64 // "") | @base64d | contains("\"objects\"")) then .story_b64 = "" else . end)}' "$GITHUB_EVENT_PATH" > b.json
           gh api "repos/${{ github.repository }}/dispatches" --input b.json
