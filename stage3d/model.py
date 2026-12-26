@@ -13,6 +13,7 @@ def mat4(at=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
 
 class Part:
     def __init__(self, name, mesh, material, color=None, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0, fill=None, hidden=False, nofit=False, dynamic=None, pose=None):
+        self.burst = self.follow = None; self.share, self.reveal = 1.0, False        # where it goes when the object explodes; the part whose turning or shaking it shares
         self.pose = pose                      # level (0..1) -> extra (move, turn, scale), for ready-made movements
         self.name, self.mesh, self.material, self.color = name, mesh, material, color
         self.at, self.rot, self.scale = vec(at), vec(rot), vec(scale, (1, 1, 1))
@@ -190,7 +191,8 @@ KINDS = {"block": k_block, "volcano": k_volcano, "slab": k_slab, "earth": k_eart
 
 def maker(kind):
     from library import LIB
-    k = str(kind or "").lower().strip(); return KINDS.get(k) or LIB.get(k) or generic
+    from devices import DEVICES
+    k = str(kind or "").lower().strip(); return KINDS.get(k) or LIB.get(k) or DEVICES.get(k) or generic
 
 
 # ------------------------------------------------------------------ effects
@@ -412,8 +414,12 @@ class Model:
             if x == o.id and a <= t <= b: q = am * .026 * min(1, (t - a) * 4) * min(1, (b - t) * 4); at = at + q * np.array([math.sin(t * 34), math.sin(t * 27 + 1), .7 * math.sin(t * 41 + 2)]); r = r + am * 2.2 * min(1, (t - a) * 4) * min(1, (b - t) * 4) * np.array([0, .4 * math.sin(t * 29), math.sin(t * 34)])
         return mat4(at, self._spin(o.id, r, t), s * self._pulse(o.id, t))
 
-    def _spin(self, x, r, t):
+    def _swing(self, x, t):
+        return sum(1.3 * am * math.sin((t - a) * S.TAU * rt) * min(1, (t - a) * 3) * min(1, (b + .3 - t) * 3) for y, a, b, am, rt in self.pulses if y == x and a <= t <= b + .3)
+
+    def _spin(self, x, r, t, own=None):
         for a, b, ax, sp in self.spins.get(x, ()):
+            if own is not None: ax = np.array(own, float)
             w = max(0, min(t, b + .8) - a); g = min(w, .6); r = r + ax * sp * (w - g + g * g / 1.2 if w < .6 else w - .3)
         return r
 
@@ -428,11 +434,15 @@ class Model:
         extra = I4
         if p.pose: d, r, k = p.pose(float(self.ch.get(n, "level", self.ch.get(o.id, "level", 0.0, t), t))); extra = mat4(d, r, k)
         ex = float(self.ch.get(o.id, "explode", 0.0, t))
-        if ex: at = at + p.at * ex
+        if p.reveal and ex > 0 and not self.ch.has(n, "vis"): v = max(v, float(np.clip(ex * 4, 0, 1)))       # hidden layers appear when the device comes apart
+        if ex: at = at + (p.at if p.burst is None else p.burst) * ex
         if p.name == "front":
             q = float(self.ch.get(o.id, "open", 0.0, t))
             if q > 0: sc = sc * np.array([1, max(1e-3, 1 - q), 1]); v *= float(q < .99)      # the front is sliced away down to the cut
-        return M @ mat4(at) @ extra @ mat4((0, 0, 0), self._spin(n, self.ch.get(n, "rot", p.rot, t), t), sc * max(0, v) * self._pulse(n, t))
+        if p.follow == "cone":               # a membrane swings in and out, it does not swell
+            return M @ mat4(at + np.array([0, 0, p.share * self._swing(f"{o.id}.cone", t)])) @ mat4((0, 0, 0), p.rot, sc * max(0, v))
+        lead = f"{o.id}.{p.follow}" if p.follow else n
+        return M @ mat4(at) @ extra @ mat4((0, 0, 0), self._spin(lead, self.ch.get(lead, "rot", p.rot, t), t, (0, 1, 0) if p.follow else None), sc * max(0, v) * self._pulse(n, t))
 
     def box(self, parts, o, t, full=True):
         M = self.obj_mat(o, t); 

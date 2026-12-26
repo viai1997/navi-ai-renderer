@@ -14,13 +14,13 @@ LOOKS = {
     "skin": ("#d99a78", 0, .48, (.05, 45)), "flesh": ("#c9434a", 0, .35, (.18, 9)), "bone": ("#ece2c8", 0, .5, (.1, 20)), "fat": ("#f1cf7a", 0, .42, (.3, 9)),
     "fur": ("#c78442", 0, .95, (.9, 34)), "feather": ("#e8e2d6", 0, .8, (.4, 30)), "scale": ("#4f8fae", .25, .35, (.2, 40)), "food": ("#e0a050", 0, .5, (.3, 12)),
     "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, None),
-    "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None),
+    "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None), "clear": ("#cfe8f2", 0, .03, None), "hand": ("#c08a63", 0, .5, None),
     "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "earth": ("#2f7de1", 0, .5, None),
-    "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None),
+    "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None), "lit": ("#808080", 0, .25, None),
 }
-PAINTED = {"vcol", "vfur", "vsoft", "sea"}       # colour comes from the model itself
-CLEAR = {"glass", "water", "ice", "jelly"}
-SOFT = {"skin", "flesh", "fat", "jelly", "cloud", "food", "leaf", "snow", "ice"}
+PAINTED = {"vcol", "vfur", "vsoft", "sea", "lit"}       # colour comes from the model itself
+CLEAR = {"glass", "water", "ice", "jelly", "clear"}
+SOFT = {"skin", "hand", "flesh", "fat", "jelly", "cloud", "food", "leaf", "snow", "ice"}
 _cache = {}
 
 
@@ -48,9 +48,10 @@ def material(name, color=None, fillable=False, earth=None):
     sh = P.outputs[0]
     if name in PAINTED:
         a = new("Attribute", attribute_name="Col"); L.new(a.outputs["Color"], P.inputs["Base Color"])
+        if name == "lit": L.new(a.outputs["Color"], P.inputs["Emission Color"]); P.inputs["Emission Strength"].default_value = .75        # a picture on a screen shines by itself
     if name in CLEAR:                       # thin clear shell: cheap, and what is inside stays easy to see
         tr = new("BsdfTransparent"); tr.inputs[0].default_value = (*[.55 + .45 * x ** .5 for x in c], 1); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .32
-        mp = new("MapRange"); a, b = {"glass": (.05, .75), "water": (.42, .95), "ice": (.45, .95), "jelly": (.35, .92)}[name]
+        mp = new("MapRange"); a, b = {"glass": (.05, .75), "clear": (.012, .42), "water": (.42, .95), "ice": (.45, .95), "jelly": (.35, .92)}[name]
         mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = a, b; L.new(lw.outputs["Facing"], mp.inputs["Value"])
         mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
     if name == "smoke":                     # dense in the middle, fading at the rim, light passes through a little

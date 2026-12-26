@@ -36,3 +36,6 @@ Icons: Microsoft Fluent Emoji (MIT). Font: Nunito (SIL OFL). Both fetched at run
 
 ## Manual test
 Actions → *Render ASK JINNY video* → Run workflow (video_id, topic, Drive file ids).
+
+## 3D explainer (daily videos)
+Event `render3d` from Make starts `.github/workflows/facts3d.yml`: word timing and plan check, Blender on many free runners, then captions, sound, release and the call back to Make. Models are in `stage3d/library.py` and `stage3d/devices.py`. If a 3D film fails, the job goes on to the flat renderer (`render.yml`). To go back to the flat look, let Make send `render` again.
