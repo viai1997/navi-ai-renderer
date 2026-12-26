@@ -1,7 +1,11 @@
 name: Facts video in 3D
 
 # prep: word timing and checks -> scenes: Blender on many free runners at once -> film: captions, sound, release
+# Make sends event "render3d" (same fields as "render"). If anything fails, "plain" sends the job on to the flat
+# renderer (render.yml), so there is a video every day. Works from the default branch only; the push part is for tests.
 on:
+  repository_dispatch:
+    types: [render3d]
   push:
     branches: [feature/3d-explainer]
     paths: [stage3d/tests/run.json]
@@ -17,7 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - id: l
         run: |
-          echo "list=$(jq -c '[.[] | {id: .video_id, job: (. | tojson)}]' stage3d/tests/run.json)" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = repository_dispatch ]; then jq '[.client_payload]' "$GITHUB_EVENT_PATH" > jobs.json; else cp stage3d/tests/run.json jobs.json; fi
+          echo "list=$(jq -c '[.[] | {id: .video_id}]' jobs.json)" >> "$GITHUB_OUTPUT"
 
   prep:
     needs: jobs
@@ -28,10 +33,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: pip install --quiet numpy pillow
-      - env: {JOB: "${{ matrix.v.job }}"}
-        run: |
-          mkdir work && cd work && echo "$JOB" > job.json && python ../stage3d/prep.py job.json
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; pip install --quiet numpy pillow pocketsphinx
+      - run: |
+          mkdir work && cd work
+          if [ "${{ github.event_name }}" = repository_dispatch ]; then jq '.client_payload | del(.callback, .callback_override, .cb_token)' "$GITHUB_EVENT_PATH" > ../job.json
+          else jq --arg id "${{ matrix.v.id }}" '.[] | select(.video_id == $id)' ../stage3d/tests/run.json > ../job.json; fi
+          python ../stage3d/prep.py ../job.json; rm -f voice.mp3 music.mp3          # the recording is fetched again in the last job, not stored
           jq -c --arg id "${{ matrix.v.id }}" '[.[] | {id: $id, f: .}]' chunks.json > "chunks-${{ matrix.v.id }}.json"
       - uses: actions/upload-artifact@v4
         with: {name: "prep-${{ matrix.v.id }}", path: work, retention-days: 3}
@@ -87,10 +95,30 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; pip install --quiet numpy pillow scipy; cd work
           for p in parts/*.mkv; do echo "file '$p'"; done | sort > l.txt; ffmpeg -v error -f concat -safe 0 -i l.txt -c copy raw.mkv
           mkdir frames && ffmpeg -v error -i raw.mkv -q:v 2 -start_number 0 frames/%05d.jpg; ls frames | wc -l
+          [ "${{ github.event_name }}" = repository_dispatch ] && python ../stage3d/prep.py audio "$GITHUB_EVENT_PATH"
           [ -f voice.mp3 ] && V="--voice voice.mp3"; [ -f music.mp3 ] && M="--music music.mp3"
           python ../stage3d/video.py plan.json words.json frames out.mp4 --script script.txt $V $M
-      - env: {GH_TOKEN: "${{ github.token }}"}
+      - if: github.event_name == 'push'
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           T=test3d-${{ github.run_id }}; I="${{ matrix.v.id }}"; cp work/out.mp4 "$I.mp4"; cp work/raw.mkv "$I-raw.mkv"
           gh release create $T --prerelease --title $T --notes "3D look test, silent" 2>/dev/null || sleep 5
           gh release upload $T "$I.mp4" "$I-raw.mkv" --clobber
+      - if: github.event_name == 'repository_dispatch'
+        env: {GH_TOKEN: "${{ github.token }}", CALLBACK: "${{ secrets.MAKE_CALLBACK_URL }}"}
+        run: |
+          I="${{ matrix.v.id }}"; T="video-$I-${{ github.run_id }}"; cp work/out.mp4 "$I.mp4"
+          gh release create "$T" "$I.mp4" --title "$I" --notes "Rendered by Actions run ${{ github.run_id }}"
+          export ASSET=$(gh api "repos/${{ github.repository }}/releases/tags/$T" --jq '.assets[0].url')
+          export URL=$(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET")
+          python stage3d/tell_make.py
+
+  plain:                                 # the 3D film could not be made: let the flat renderer make the day's video
+    needs: [prep, list, scenes, film]
+    if: failure() && github.event_name == 'repository_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          jq '{event_type: "render", client_payload: (.client_payload | .story_b64 = "")}' "$GITHUB_EVENT_PATH" > b.json
+          gh api "repos/${{ github.repository }}/dispatches" --input b.json

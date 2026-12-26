@@ -5,7 +5,14 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path
 FPS, CHUNK = 24, int(os.environ.get("CHUNK_FRAMES", "150"))
 
 
+def audio(event):
+    """The last job fetches the recording and the music itself, so neither is kept as a build file."""
+    from render_job import gdrive_download
+    j = json.load(open(event))["client_payload"]; [gdrive_download(j[k], f) for k, f in (("voice_id", "voice.mp3"), ("music_id", "music.mp3")) if j.get(k)]
+
+
 def main():
+    if sys.argv[1] == "audio": return audio(sys.argv[2])
     j = json.load(open(sys.argv[1])); get = lambda k: base64.b64decode(j[k + "_b64"]).decode() if j.get(k + "_b64") else j.get(k) or ""
     root = os.path.dirname(HERE)
     if j.get("plan"): plan = json.load(open(os.path.join(root, j["plan"])))
@@ -26,6 +33,8 @@ def main():
             for q in align.script_words(x): d = .16 + .042 * len(q); w.append([q, round(t, 3), round(t + d, 3)]); t += d + .03
             t += .34 if x[-1] in ".!?…" else .16 if x[-1] in ",;:" else 0
         words = {"words": w, "total": round(t + 1.0, 3), "how": "silent"}
+    if not j.get("plan"):                    # an unattended plan: checked and mended, or refused (then the flat renderer takes over)
+        plan, notes = check.prepare(plan, script, words["words"], words["total"]); print("plan usable;", len(notes), "notes"); [print(" -", x) for x in notes]
     json.dump(plan, open("plan.json", "w")); json.dump(words, open("words.json", "w")); n = int(words["total"] * FPS)
     ch = [f"{a} {min(n, a + CHUNK)}" for a in range(0, n, CHUNK)]; json.dump(ch, open("chunks.json", "w")); print(words.get("how", "given"), n, "frames", len(ch), "chunks")
 
