@@ -179,8 +179,38 @@ def drone(d):
     t = _t(d); return shape(sum(np.sin(2 * np.pi * f * t + p) for f, p in ((110, 0), (110.6, 1), (165, 2), (220.7, 3))) * 0.22, 1, 1)
 
 
+# ---- sounds with the character of a genre (stage3d/genres.py)
+def hum(d):                                       # machine room: a low electric tone with a slow beat
+    t = _t(d); return shape(sum(a * np.sin(2 * np.pi * f * t + a) for f, a in ((55, .5), (110, .35), (110.7, .3), (220.4, .12), (329.6, .06))) + .10 * noise(d, 2500, 7000, 41) * wander(d, 6, 42, .2), .8, .8)
+
+
+def servo(d=.42):                                 # a small motor turning the camera, with a click at the end
+    t = _t(d) / d; f = 240 + 520 * np.sin(np.pi * t) ** 1.5; x = np.sin(2 * np.pi * np.cumsum(f) / SR); x = .35 * x + .18 * np.sign(x) * np.abs(x) ** .4 + .5 * noise(d, 900, 5200, 43); k = _n(.012); c = np.zeros_like(x); a = int(len(x) * .82); c[a:a + k] = np.random.default_rng(44).normal(size=k) * np.linspace(1, 0, k) ** 2
+    return shape(x * np.sin(np.pi * t) ** 2 * .7 + 1.0 * c, .02, .05)
+
+
+def glassy(d=1.4):                                # clean digital chime
+    t = _t(d); return shape(sum(np.sin(2 * np.pi * f * t) * np.exp(-t * k) * a * (t > o) for f, k, a, o in ((1318.5, 4, .5, 0), (1975.5, 5, .35, .07), (2637, 6, .25, .14), (3951, 9, .12, .14))), .004, .3)
+
+
+def ticks(d): return scatter(d, 13, lambda r: np.sin(2 * np.pi * r.choice([1800, 2400, 3200]) * _t(.016)) * np.exp(-_t(.016) * 330) * r.uniform(.3, .9), 45)
+
+
+def whoomp(d=.7):                                 # a deep soft push of air
+    t = _t(d) / d; return shape(np.sin(2 * np.pi * np.cumsum(120 - 70 * t) / SR) * np.sin(np.pi * t) ** 1.5 + .5 * noise(d, 60, 500, 46) * np.sin(np.pi * t) ** 2, .05, .2)
+
+
+def pulse(d):                                     # a calm heartbeat far away, over warm noise
+    out = .18 * noise(d, 60, 320, 47); b = heart(1.6); o = 0
+    while o + len(b) < len(out): out[o:o + len(b)] += b * .8; o += _n(1.5)
+    return shape(out, .5, .6)
+
+
+def leaves(d=.6): return shape(noise(d, 1800, 8500, 48) * wander(d, 22, 49, .05) * np.sin(np.pi * _t(d) / d) ** 1.4, .05, .15)
+
+
 SOUND = {f.__name__: f for f in (rumble, bubbles, lava, hiss, boom, thud, riser, wind, wave, drip, rain, fire, zap, ice, shimmer,
-                                 heart, buzz, birds, crickets, swish, grind, air, drone)}
+                                 heart, buzz, birds, crickets, swish, grind, air, drone, hum, servo, glassy, ticks, whoomp, pulse, leaves)}
 
 # spoken word -> (sound, volume, seconds). First match wins; the sound lands on that word.
 WORDS = [
@@ -290,13 +320,13 @@ def _save(path, x):
 
 
 def effects(spec, ev, camera, total, path):
-    out = np.zeros((_n(total), 2))
+    out = np.zeros((_n(total), 2)); own = spec.get("sound3d") or {}; mv = own.get("move") or ("swish", .22)
     for t, n, v, pan, d, _ in ev:
         s = _get(n, d); s = s / (max(np.max(np.abs(s)), (3 if n in ("boom", "riser") else 6) * np.sqrt(np.mean(s ** 2))) + 1e-9)  # long sounds sit lower
         _put(out, s, t, v, pan)
     for t in camera:                                   # camera moves: a soft swish, unless something louder is there
-        if not any(abs(t - e[0]) < .35 and e[2] > .45 for e in ev): _put(out, _get("swish", .42), t, .22)
-    place = next((p for rx, p in TOPIC_PLACE if re.search(rx, spec.get("topic", "").lower())), PLACE.get(spec.get("env3d"), ("air", .3)))
+        if not any(abs(t - e[0]) < .35 and e[2] > .45 for e in ev): _put(out, _get(mv[0], .42 if mv[0] in ("swish", "servo") else .65), t, mv[1])
+    place = next((p for rx, p in TOPIC_PLACE if re.search(rx, spec.get("topic", "").lower())), PLACE.get(spec.get("env3d"), ("air", .3))) if not own.get("bed") else own["bed"]
     L = 6.0; t = 0.0; k = 0
     while t < total:                                   # overlapping pieces, so that the background never clicks
         _put(out, _get(place[0], min(L, total - t + .5)), t, .10 * place[1], .3 * (-1) ** k); t += L - 1.2; k += 1

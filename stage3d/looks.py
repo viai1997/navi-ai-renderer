@@ -6,7 +6,7 @@ from looks_rgb import rgb
 
 #        colour      metal rough  bump(strength, scale)  extra
 LOOKS = {
-    "copper": ("#d9763c", 1, .24, None), "gold": ("#f0b541", 1, .22, None), "steel": ("#c3cad4", 1, .27, None), "iron": ("#5b626d", 1, .42, (.12, 14)),
+    "copper": ("#d9763c", 1, .24, None), "metal": ("#9aa5b5", 1, .22, None), "gold": ("#f0b541", 1, .22, None), "steel": ("#c3cad4", 1, .27, None), "iron": ("#5b626d", 1, .42, (.12, 14)),
     "plastic": ("#dfe5ee", 0, .32, None), "ceramic": ("#eef1f5", 0, .14, None), "rubber": ("#1b1f26", 0, .62, None), "dark": ("#161c26", .2, .38, None),
     "screen": ("#0c1724", 0, .08, None), "paper": ("#efe9dc", 0, .85, None), "fabric": ("#5577aa", 0, .95, (.25, 60)),
     "wood": ("#8a5a34", 0, .55, (.2, 9)), "rock": ("#6d6762", 0, .88, (.7, 5)), "soil": ("#5a3a25", 0, .95, (.8, 9)), "sand": ("#d9b27a", 0, .95, (.3, 40)),
@@ -16,12 +16,19 @@ LOOKS = {
     "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, None),
     "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None), "clear": ("#cfe8f2", 0, .03, None), "hand": ("#c08a63", 0, .5, None),
     "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "earth": ("#2f7de1", 0, .5, None),
-    "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None), "lit": ("#808080", 0, .25, None),
+    "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None), "lit": ("#808080", 0, .25, None), "holo": ("#37d6ff", 0, .3, None),
 }
 PAINTED = {"vcol", "vfur", "vsoft", "sea", "lit"}       # colour comes from the model itself
 CLEAR = {"glass", "water", "ice", "jelly", "clear"}
 SOFT = {"skin", "hand", "flesh", "fat", "jelly", "cloud", "food", "leaf", "snow", "ice"}
 _cache = {}
+G = {}                                                    # the genre's look (genres.py), set by blend.py before anything is built
+
+
+def use(g): G.clear(); G.update(g); LOOKS.update(g.get("looks", {})); _cache.clear()
+
+
+EDGED = {"clear", "glass", "dark", "plastic", "steel", "iron", "ceramic", "rubber", "screen", "copper", "gold", "paper"}
 
 
 def material(name, color=None, fillable=False, earth=None):
@@ -43,12 +50,13 @@ def material(name, color=None, fillable=False, earth=None):
             r = new("ValToRGB"); r.color_ramp.elements[0].color = (*[x * .62 for x in c], 1); r.color_ramp.elements[1].color = (*[min(1, x * 1.25) for x in c], 1)
             r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = .32, .68; L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], P.inputs["Base Color"])
     if name in SOFT:
-        P.inputs["Subsurface Weight"].default_value = .35 if name != "leaf" else .1; P.inputs["Subsurface Radius"].default_value = (.12, .06, .04); P.inputs["Subsurface Scale"].default_value = .5
+        P.inputs["Subsurface Weight"].default_value = min(1, (.35 if name != "leaf" else .1) * G.get("subsurface", 1)); P.inputs["Subsurface Radius"].default_value = (.12, .06, .04); P.inputs["Subsurface Scale"].default_value = .5
     if name in ("plastic", "ceramic", "screen", "flesh"): P.inputs["Coat Weight"].default_value = .4; P.inputs["Coat Roughness"].default_value = .12
     sh = P.outputs[0]
     if name in PAINTED:
         a = new("Attribute", attribute_name="Col"); L.new(a.outputs["Color"], P.inputs["Base Color"])
         if name == "lit": L.new(a.outputs["Color"], P.inputs["Emission Color"]); P.inputs["Emission Strength"].default_value = .75        # a picture on a screen shines by itself
+    if G.get("edge") and name in ("clear", "glass"): P.inputs["Base Color"].default_value = (*[x * .02 for x in c], 1); P.inputs["Roughness"].default_value = .02      # only reflections, no milky veil
     if name in CLEAR:                       # thin clear shell: cheap, and what is inside stays easy to see
         tr = new("BsdfTransparent"); tr.inputs[0].default_value = (*[.55 + .45 * x ** .5 for x in c], 1); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .32
         mp = new("MapRange"); a, b = {"glass": (.05, .75), "clear": (.012, .42), "water": (.42, .95), "ice": (.45, .95), "jelly": (.35, .92)}[name]
@@ -60,7 +68,7 @@ def material(name, color=None, fillable=False, earth=None):
         L.new(lw.outputs["Facing"], mp.inputs["Value"]); mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
     if name in ("glow", "lava", "sun"):
         em = new("Emission"); tm = prop("time")
-        if name == "glow": em.inputs["Color"].default_value = (*c, 1); em.inputs["Strength"].default_value = 1.8
+        if name == "glow": em.inputs["Color"].default_value = (*c, 1); em.inputs["Strength"].default_value = 1.8 * G.get("glow", 1)
         else:                               # slowly churning: dark crust, orange, yellow-white
             tx = new("TexNoise", noise_dimensions="4D"); tx.inputs["Scale"].default_value = 1.9 if name == "lava" else 3; tx.inputs["Detail"].default_value = 6; tx.inputs["Distortion"].default_value = .7
             L.new(co, tx.inputs["Vector"]); ml = new("Math", operation="MULTIPLY"); ml.inputs[1].default_value = .22; L.new(tm.outputs["Fac"], ml.inputs[0]); L.new(ml.outputs[0], tx.inputs["W"])
@@ -68,7 +76,19 @@ def material(name, color=None, fillable=False, earth=None):
             for p, q in ((.44, (.50, .022, .002, 1)), (.56, (1, .13, .006, 1))): k = e.new(p); k.color = q
             L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], em.inputs["Color"]); em.inputs["Strength"].default_value = 1.5 if name == "lava" else 1.15
         sh = em.outputs[0]
+    if name == "holo":                      # a scanned shape: dark glass, fine contour lines, bright rim
+        sx = new("SeparateXYZ"); L.new(co, sx.inputs[0]); ml = new("Math", operation="MULTIPLY"); ml.inputs[1].default_value = 15; L.new(sx.outputs[1], ml.inputs[0]); fr = new("Math", operation="PINGPONG"); fr.inputs[1].default_value = .5; L.new(ml.outputs[0], fr.inputs[0])
+        ln = new("MapRange"); ln.inputs["From Min"].default_value, ln.inputs["From Max"].default_value = .036, .018; L.new(fr.outputs[0], ln.inputs["Value"]); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .30; pw = new("Math", operation="POWER"); pw.inputs[1].default_value = 4.5; L.new(lw.outputs["Facing"], pw.inputs[0])
+        k = new("Math", operation="MULTIPLY"); k.inputs[1].default_value = 0; L.new(ln.outputs[0], k.inputs[0]); mxm = new("Math", operation="MAXIMUM"); L.new(k.outputs[0], mxm.inputs[0]); L.new(pw.outputs[0], mxm.inputs[1])
+        em = new("Emission"); em.inputs["Color"].default_value = (*c, 1); em.inputs["Strength"].default_value = 1.25; P.inputs["Base Color"].default_value = (.020, .034, .052, 1); P.inputs["Roughness"].default_value = .5; P.inputs["Specular IOR Level"].default_value = .45; mx = new("MixShader"); L.new(mxm.outputs[0], mx.inputs[0]); L.new(P.outputs[0], mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2]); fd = new("MapRange"); fd.inputs["From Min"].default_value, fd.inputs["From Max"].default_value = -.85, -2.0; L.new(sx.outputs[1], fd.inputs["Value"]); tr = new("BsdfTransparent"); m2 = new("MixShader"); L.new(fd.outputs[0], m2.inputs[0]); L.new(mx.outputs[0], m2.inputs[1]); L.new(tr.outputs[0], m2.inputs[2]); sh = m2.outputs[0]      # it fades out towards the hand
     if name == "earth": sh = _earth(new, L, P, earth, prop)
+    if name == "lit" and G.get("edge"): P.inputs["Roughness"].default_value = .5; P.inputs["Specular IOR Level"].default_value = .12; P.inputs["Emission Strength"].default_value = 1.05
+    ed = G.get("edge")
+    if ed and name in EDGED:                # every hard edge catches a thin line of light, like polished metal
+        bv = new("Bevel"); bv.samples = 4; bv.inputs["Radius"].default_value = ed["r"]; ge = new("NewGeometry"); dt = new("VectorMath", operation="DOT_PRODUCT"); L.new(bv.outputs[0], dt.inputs[0]); L.new(ge.outputs["Normal"], dt.inputs[1])
+        mr = new("MapRange"); mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = .995, .90; L.new(dt.outputs["Value"], mr.inputs["Value"])
+        ep = new("BsdfPrincipled"); k = ed["color"]; ep.inputs["Base Color"].default_value = (*(k if not metal else [min(1, .35 * a + .75 * b) for a, b in zip(k, c)]), 1); ep.inputs["Metallic"].default_value = ed["metal"]; ep.inputs["Roughness"].default_value = .22; ep.inputs["Emission Color"].default_value = (*k, 1); ep.inputs["Emission Strength"].default_value = ed["emit"]
+        mx = new("MixShader"); L.new(mr.outputs[0], mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(ep.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
     # change of colour (magma cooling, leaves turning)
     tp = new("BsdfPrincipled"); tp.inputs["Roughness"].default_value = max(.45, rough); t, tf = prop("tint"), prop("tintf"); L.new(t.outputs["Color"], tp.inputs["Base Color"])
     if bump is None and name in ("lava", "sun"):

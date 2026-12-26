@@ -6,6 +6,7 @@ import bpy, addon_utils
 from mathutils import Matrix
 import shapes as S
 from model import Model
+import genres
 from plan import FOV, CY, look
 
 W, H, FPS = 720, 1280, 24
@@ -15,11 +16,11 @@ FAR = Matrix.Translation((0, 900, 0)) @ Matrix.Scale(1e-4, 4)        # parked ou
 class Stage:
     def __init__(self, model, scale=1.0, samples=16):
         bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles")
-        import looks; self.looks = looks; self.m = model; sc = self.sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles
-        c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .04; c.adaptive_min_samples = min(8, samples); c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "FAST"; c.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-        c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 3; c.transparent_max_bounces = 10; c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 1.0; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.seed = 3
-        r = sc.render; r.resolution_x, r.resolution_y, r.resolution_percentage = W, H, int(100 * scale); r.film_transparent = True; r.use_persistent_data = True; r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGBA"; r.image_settings.compression = 15
-        sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.exposure = .25
+        import looks; self.looks = looks; self.m = model; g = self.g = model.g; looks.use(g); sc = self.sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles
+        c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .04; c.adaptive_min_samples = min(8, samples); c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "ACCURATE" if g["sharpen"] else "FAST"; c.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 3; c.transparent_max_bounces = 10; c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = g["blur_glossy"]; c.pixel_filter_type = "BLACKMAN_HARRIS"; c.filter_width = g["filter"]; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.seed = 3
+        r = sc.render; r.resolution_x, r.resolution_y, r.resolution_percentage = *g["size"], int(100 * scale * W / g["size"][0]) if scale < 1 else 100; r.film_transparent = True; r.use_persistent_data = True; r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGBA"; r.image_settings.compression = 15
+        sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.exposure = g["exposure"]
         self._light(); self._camera(); self.objs, self.fx, self.dyn = [], [], []
         img = bpy.data.images.load(os.path.join(HERE, "assets", "earth.png"))
         for o in model.objs.values():
@@ -31,9 +32,10 @@ class Stage:
     # -------- setting
     def _light(self):
         w = bpy.data.worlds.new("w"); self.sc.world = w; w.use_nodes = True; nt = w.node_tree; N, L = nt.nodes, nt.links; bg = N["Background"]; co = N.new("ShaderNodeTexCoord"); sp = N.new("ShaderNodeSeparateXYZ"); L.new(co.outputs["Generated"], sp.inputs[0]); rp = N.new("ShaderNodeValToRGB"); e = rp.color_ramp.elements
-        e[0].position, e[0].color = 0, (.02, .035, .06, 1); e[1].position, e[1].color = 1, (.55, .68, .9, 1); k = e.new(.55); k.color = (.07, .11, .18, 1); mp = N.new("ShaderNodeMapRange"); mp.inputs["From Min"].default_value = -1; L.new(sp.outputs[2], mp.inputs[0]); L.new(mp.outputs[0], rp.inputs[0]); L.new(rp.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = .55
-        for pos, size, power, col in (((-5.5, -7, 7.5), 4.5, 1050, (1, .95, .88)), ((7.5, 3.5, 4.5), 4, 900, (.42, .66, 1)), ((-7.5, 5, 2.5), 3, 420, (.35, .6, 1)), ((5, -8, .5), 6, 170, (.75, .85, 1))):
-            l = bpy.data.lights.new("l", "AREA"); l.energy, l.size, l.color = power, size, col; o = bpy.data.objects.new("l", l); o.location = pos; o.rotation_euler = (Matrix.Identity(3) @ __import__("mathutils").Vector([-q for q in pos]).to_track_quat("-Z", "Y").to_matrix()).to_euler(); self.sc.collection.objects.link(o)
+        q = self.g["world"]; e[0].position, e[0].color = 0, (*q[0], 1); e[1].position, e[1].color = 1, (*q[2], 1); k = e.new(.55); k.color = (*q[1], 1); mp = N.new("ShaderNodeMapRange"); mp.inputs["From Min"].default_value = -1; L.new(sp.outputs[2], mp.inputs[0]); L.new(mp.outputs[0], rp.inputs[0]); L.new(rp.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = q[3]
+        for q in self.g["lights"]:
+            strip = q[0] == "strip"; pos, size, power, col = q[1:] if strip else q
+            l = bpy.data.lights.new("l", "AREA"); l.energy, l.color = power, col; l.shape = "RECTANGLE" if strip else "SQUARE"; l.size = size[0] if strip else size; l.size_y = size[1] if strip else l.size; o = bpy.data.objects.new("l", l); o.location = pos; o.rotation_euler = (Matrix.Identity(3) @ __import__("mathutils").Vector([-q for q in pos]).to_track_quat("-Z", "Y").to_matrix()).to_euler(); self.sc.collection.objects.link(o)
 
     def _camera(self):
         c = bpy.data.cameras.new("c"); c.sensor_fit = "VERTICAL"; c.angle = FOV; c.clip_start, c.clip_end = .02, 300; c.shift_y = (CY - .5); self.cam = bpy.data.objects.new("c", c); self.sc.collection.objects.link(self.cam); self.sc.camera = self.cam
@@ -121,21 +123,47 @@ class Stage:
 def _srgb(c): return [x * 12.92 if x <= .0031308 else 1.055 * x ** (1 / 2.4) - .055 for x in c]
 
 
-def finish(png, jpg):
-    """Dark studio background, a soft glow round bright parts, light vignette."""
+_back = {}
+
+
+def backdrop(kind, w, h):
+    """What stands far behind the scene: stars, out-of-focus lights or a fine floor grid (linear add, made once)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    if (kind, w, h) in _back: return _back[kind, w, h]
+    R = np.random.default_rng(5); k = w / 720; out = np.zeros((h, w, 3), "f4")
+    if kind == "stars":
+        for n, r, v in ((900, .55, .30), (170, .9, .65), (26, 1.5, 1.0)):
+            im = Image.new("L", (w, h), 0); d = ImageDraw.Draw(im)
+            for x, y, b in zip(R.uniform(0, w, n), R.uniform(0, h, n), R.uniform(.35, 1, n)): d.ellipse((x - r * k, y - r * k, x + r * k, y + r * k), fill=int(255 * v * b))
+            out += np.asarray(im.filter(ImageFilter.GaussianBlur(.45 * k))).astype("f4")[..., None] / 255 * np.array((.92, .95, 1.0))
+    elif kind == "bokeh":
+        for i in range(26):
+            im = Image.new("L", (w, h), 0); r = R.uniform(16, 62) * k; x, y = R.uniform(0, w), h * (.05 + .9 * R.uniform(0, 1)); ImageDraw.Draw(im).ellipse((x - r, y - r, x + r, y + r), fill=255); out += np.asarray(im.filter(ImageFilter.GaussianBlur(r * .10))).astype("f4")[..., None] / 255 * np.array((.95, .80, .28) if i % 3 else (.45, .85, .35)) * R.uniform(.03, .10)
+    elif kind == "grid":
+        im = Image.new("L", (w, h), 0); d = ImageDraw.Draw(im); hz = .60 * h
+        for i in range(-16, 17): d.line((w / 2 + i * w * .055, hz, w / 2 + i * w * .34, h), fill=255, width=max(1, round(1.1 * k)))
+        for i in range(1, 15): y = hz + (h - hz) * (i / 14) ** 2.0; d.line((0, y, w, y), fill=255, width=max(1, round(1.1 * k)))
+        fade = np.clip((np.arange(h) / h - .60) / .4, 0, 1)[:, None] ** .8; out += (np.asarray(im).astype("f4") / 255 * fade * .11)[..., None] * np.array((.62, .60, 1.0))
+    _back[kind, w, h] = out; return out
+
+
+def finish(png, jpg, g=None):
+    """Studio background of the genre, a soft glow round bright parts, crisp edges, light vignette."""
     from PIL import Image, ImageFilter
-    a = np.asarray(Image.open(png).convert("RGBA")).astype("f4") / 255; h, w = a.shape[:2]; al = a[..., 3:]; rgb = a[..., :3]
-    Y, X = np.mgrid[0:h, 0:w]; x, y = X / w, Y / h; g = np.exp(-(((x - .42) / .55) ** 2 + ((y - .46) / .36) ** 2))[..., None]; bg = np.array([.010, .018, .038]) + g * np.array([.062, .125, .205]); im = rgb * al + bg * (1 - al)
+    g = g or genres.pick({"genre": "environment"}); a = np.asarray(Image.open(png).convert("RGBA")).astype("f4") / 255; h, w = a.shape[:2]; al = a[..., 3:]; rgb = a[..., :3]; b0, b1, (cx, cy) = g["bg"]
+    if g["sharpen"]:
+        q = Image.fromarray((rgb * al * 255 + .5).astype("u1")); s = np.asarray(q.filter(ImageFilter.GaussianBlur(.9 * w / 1080))).astype("f4") / 255; rgb = np.clip(rgb + g["sharpen"] * (rgb * al - s) * (al > .98), 0, 1)
+    Y, X = np.mgrid[0:h, 0:w]; x, y = X / w, Y / h; f = np.exp(-(((x - cx) / .55) ** 2 + ((y - cy) / .36) ** 2))[..., None]; bg = np.array(b0) + f * np.array(b1); bg = bg + (backdrop(g["back"], w, h) if g["back"] else 0); im = rgb * al + bg * (1 - al)
     lum = im.max(2, keepdims=True); sat = lum - im.min(2, keepdims=True); hot = im * np.clip((lum - .80) / .2, 0, 1) * np.clip(sat * 2.2, .12, 1); sm = Image.fromarray((np.clip(hot, 0, 1) * 255).astype("u1")).resize((w // 4, h // 4), Image.BILINEAR); k = w / 720
-    for r, s in ((3, .38), (11, .34), (30, .26)): im = 1 - (1 - np.clip(im, 0, 1)) * (1 - s * np.asarray(sm.filter(ImageFilter.GaussianBlur(r * k)).resize((w, h), Image.BILINEAR)).astype("f4") / 255)
-    im *= (1 - .30 * np.clip(((x - .5) ** 2 * 1.6 + (y - .5) ** 2 * 1.5) * 1.7, 0, 1) ** 1.4)[..., None]; im += np.random.default_rng(1).normal(0, .0035, im.shape[:2])[..., None]
+    for r, s in g["bloom"]: im = 1 - (1 - np.clip(im, 0, 1)) * (1 - s * np.asarray(sm.filter(ImageFilter.GaussianBlur(r * k)).resize((w, h), Image.BILINEAR)).astype("f4") / 255)
+    im *= (1 - g["vignette"] * np.clip(((x - .5) ** 2 * 1.6 + (y - .5) ** 2 * 1.5) * 1.7, 0, 1) ** 1.4)[..., None]; im += np.random.default_rng(1).normal(0, max(g["grain"], .0016), im.shape[:2])[..., None]       # a trace of noise keeps dark gradients free of steps
     Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype("u1")).save(jpg, quality=95, subsampling=0)
 
 
 if __name__ == "__main__":
     plan, words, out = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), sys.argv[3]; os.makedirs(out, exist_ok=True); a = sys.argv[4:]
-    first, last, step = int(a[0]), int(a[1]), int(a[2]) if len(a) > 2 else 1; scale = float(a[3]) if len(a) > 3 else 1; spp = int(a[4]) if len(a) > 4 else 16
+    first, last, step = int(a[0]), int(a[1]), int(a[2]) if len(a) > 2 else 1; scale = float(a[3]) if len(a) > 3 else 1; spp = int(a[4]) if len(a) > 4 else genres.pick(plan)["spp"]
     t0 = time.time(); m = Model(plan, words["words"], words["total"]); st = Stage(m, scale, spp); print("built", round(time.time() - t0, 1), "s", m.notes, flush=True); fr = range(first, last, step); tmp = os.path.join(out, f"_{first}.png")
-    for i in fr: st.shoot((i + .5) / FPS, tmp); finish(tmp, os.path.join(out, f"{i:05d}.jpg"))
+    for i in fr: st.shoot((i + .5) / FPS, tmp); finish(tmp, os.path.join(out, f"{i:05d}.jpg"), st.g)
     if os.path.exists(tmp): os.remove(tmp)
     print(len(fr), "frames", round((time.time() - t0) / max(1, len(fr)), 2), "s each", flush=True)

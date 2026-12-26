@@ -1,7 +1,7 @@
 [
  {
-  "video_id": "VOLCANO-3D",
-  "plan": "stage3d/examples/volcano.json",
-  "words": "stage3d/tests/volcano-words.json"
+  "video_id": "TOUCH-TECH",
+  "plan": "stage3d/examples/touchscreen.json",
+  "words": "stage3d/tests/touchscreen-words.json"
  }
 ]

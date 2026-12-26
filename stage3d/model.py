@@ -213,12 +213,17 @@ FLOW = {"heat": ("glow", (1, .22, .03), .035), "electric": ("glow", (1, .78, .15
 
 class Flow(Fx):
     """Little things travelling along a path."""
-    def __init__(s, t0, t1, path, kind="dots", color=None, count=26, size=1.0, speed=1.0, spread=.12, grow=0.0, seed=0, fr=None):
-        s.t0, s.t1 = t0, t1; s.look, s.color, r = FLOW.get(kind, FLOW["dots"]); s.color = color or s.color; s.C = S.catmull(path, 120); R = np.random.default_rng(seed)
+    def __init__(s, t0, t1, path, kind="dots", color=None, count=26, size=1.0, speed=1.0, spread=.12, grow=0.0, seed=0, fr=None, trail=0):
+        s.t0, s.t1 = t0, t1; s.look, s.color, r = FLOW.get(kind, FLOW["dots"]); s.color = color or s.color; s.trail = trail if s.look in ("glow", "ball") and kind not in ("blood", "food") else 0; s.C = S.catmull(path, 120); R = np.random.default_rng(seed)
         s.L = np.linalg.norm(np.diff(s.C, axis=0), axis=1).sum(); s.n = int(np.clip(count, 3, 220)); s.p = (np.arange(s.n) + R.uniform(0, .8, s.n)) / s.n; s.v = .55 * speed / max(.4, s.L) * R.uniform(.85, 1.15, s.n)
         a, q = R.uniform(0, S.TAU, s.n), spread * np.sqrt(R.uniform(0, 1, s.n)); T, N, B = S.frames(s.C); s.N, s.B, s.a, s.q = N, B, a, q; s.r = r * size * R.uniform(.6, 1.25, s.n); s.g = grow; s.fr = fr
+        if s.trail: s.k = s.n; s.n = s.k * s.trail * 2; s.r = s.r * .34
     def points(s, t):
-        u = (s.p + s.v * (t - s.t0)) % 1; x = u * 119; i = np.minimum(x.astype(int), 118); f = (x - i)[:, None]; P = s.C[i] * (1 - f) + s.C[i + 1] * f; a = s.a + .8 * t
+        if not s.trail: return s.spots(t, 0)
+        m = 2 * s.trail; q = [s.spots(t, .0085 * i / max(.4, s.L)) for i in range(m)]        # a pulse of light: a bright head and a thinning tail
+        return np.concatenate([a[0] for a in q]), np.concatenate([a[1] * (1 - i / m) ** .8 for i, a in enumerate(q)]), np.concatenate([a[2] for a in q])
+    def spots(s, t, back):
+        u = (s.p + s.v * (t - s.t0)) % 1 - back; u = np.where(u < 0, 0, u); x = u * 119; i = np.minimum(x.astype(int), 118); f = (x - i)[:, None]; P = s.C[i] * (1 - f) + s.C[i + 1] * f; a = s.a + .8 * t
         P = P + s.q[:, None] * (s.N[i] * np.cos(a)[:, None] + s.B[i] * np.sin(a)[:, None])
         if s.fr is not None: M = s.fr(t); P = P @ M[:3, :3].T + M[:3, 3]
         return P, s.r * np.clip(u * 8, 0, 1) * np.clip((1 - u) * 8, 0, 1) * (1 + s.g * u) * s.life(t), 1 - .5 * u
@@ -288,7 +293,7 @@ class Curves(Fx):
 class Rings(Fx):
     """Rings that spread out from a point: sound, ripples, radio."""
     kind = "rings"
-    def __init__(s, t0, t1, at, r=1.6, color=(.2, .8, .85), axis="z", n=4, speed=1.0, fr=None): s.t0, s.t1, s.at, s.r, s.color, s.n, s.sp, s.fr = t0, t1, np.array(at, float), r, color, n, speed, fr; s.rot = {"x": (0, 90, 0), "y": (90, 0, 0)}.get(axis, (0, 0, 0)); a = np.linspace(0, S.TAU, 97); s.mesh = S.tube(np.c_[np.cos(a), np.sin(a), 0 * a], .012, seg=8, smooth_path=False)
+    def __init__(s, t0, t1, at, r=1.6, color=(.2, .8, .85), axis="z", n=4, speed=1.0, fr=None, wire=.012): s.t0, s.t1, s.at, s.r, s.color, s.n, s.sp, s.fr = t0, t1, np.array(at, float), r, color, n, speed, fr; s.rot = {"x": (0, 90, 0), "y": (90, 0, 0)}.get(axis, (0, 0, 0)); a = np.linspace(0, S.TAU, 97); s.mesh = S.tube(np.c_[np.cos(a), np.sin(a), 0 * a], wire, seg=8, smooth_path=False)
     def mats(s, t):
         out = []; M0 = s.fr(t) if s.fr is not None else I4
         for i in range(s.n):
@@ -296,13 +301,21 @@ class Rings(Fx):
         return out
 
 
-def field_lines(r=.9, n=12, up=1.0):
+def field_lines(r=.9, n=12, up=1.0, wire=.011):
     """Loops of a dipole through a centre, like the field of a coil or bar magnet."""
     ms = []
     for i in range(n):
         a = S.TAU * i / n; 
         for sc in ((1.0, .62) if i % 2 == 0 else (1.0,)):
-            th = np.linspace(.16, math.pi - .16, 70); R = 1.75 * r * sc * np.sin(th) ** 2; x, z = R * np.sin(th), R * np.cos(th) * 1.15 * up; ms.append(S.tube(np.c_[x * math.cos(a), x * math.sin(a), z], .011, seg=7, smooth_path=False))
+            th = np.linspace(.16, math.pi - .16, 70); R = 1.75 * r * sc * np.sin(th) ** 2; x, z = R * np.sin(th), R * np.cos(th) * 1.15 * up; ms.append(S.tube(np.c_[x * math.cos(a), x * math.sin(a), z], wire, seg=7, smooth_path=False))
+    return merge(ms)
+
+
+def arcs(a, b, height=.3, n=9, wire=.004, bulge=(0, -1, 0)):
+    """A fan of field lines from one point to another, for example between two electrodes or two devices."""
+    a, b, k = np.array(a, float), np.array(b, float), np.array(bulge, float); d = b - a; L = np.linalg.norm(d) + 1e-6; k = k - d * (k @ d) / L ** 2; k /= np.linalg.norm(k) + 1e-9; side = np.cross(d / L, k); ms = []; th = np.linspace(.06, math.pi - .06, 48)
+    for i in range(n):
+        q = (i + 1) / n; w = 0; c = (a + b) / 2; ms.append(S.tube(c - (d / 2)[None] * (np.cos(th) * (1 + .55 * q * np.sin(th)))[:, None] + k[None] * (height * q * np.sin(th))[:, None] + side[None] * (w * np.sin(th))[:, None], wire, seg=7, smooth_path=False))
     return merge(ms)
 
 
@@ -313,10 +326,10 @@ DUR = {"move": 1.0, "turn": 1.0, "scale": .8, "glow": .6, "color": .9, "fill": 1
 class Model:
     def __init__(self, plan, words, total):
         from plan import time_beats
-        self.notes = []; self.total = total; self.beats = time_beats([dict(b) for b in plan["beats"] if isinstance(b, dict)], words, total); self.ch = Channels(); self.fx = []; self.objs = {}; self.spins = {}; self.shakes = []; self.pulses = []
+        import genres; self.g = genres.pick(plan); self.notes = []; self.total = total; self.beats = time_beats([dict(b) for b in plan["beats"] if isinstance(b, dict)], words, total); self.ch = Channels(); self.fx = []; self.objs = {}; self.spins = {}; self.shakes = []; self.pulses = []
         for i, o in enumerate(plan.get("objects", [])):
             if not isinstance(o, dict) or not o.get("id"): self.notes.append(f"object {i} has no id"); continue
-            try: parts, an = maker(o.get("kind"))(o, 7 * i + 1)
+            try: parts, an = maker(o.get("kind"))({"genre": self.g["name"], **o}, 7 * i + 1)
             except Exception as e: self.notes.append(f"object {o['id']}: {type(e).__name__} {e}"); continue
             if parts: self.objs[str(o["id"])] = Obj(str(o["id"]), parts, o.get("at", (0, 0, 0)), o.get("rot", (0, 0, 0)), o.get("scale", 1), an)
         self._visibility(plan); self._actions(); self._camera()
@@ -480,13 +493,14 @@ def _path(m, a, P, t):
 
 
 FX = {
-    "flow": lambda m, a, t, e, P, fr, c, s, ids: Flow(t, e, _path(m, a, P, t), str(a.get("kind", "dots")), c, num(a.get("count"), 26), num(a.get("size"), 1), num(a.get("speed"), 1), num(a.get("spread"), .12), num(a.get("grow"), 0), s, fr),
+    "flow": lambda m, a, t, e, P, fr, c, s, ids: Flow(t, e, _path(m, a, P, t), str(a.get("kind", "dots")), c, num(a.get("count"), 26), num(a.get("size"), 1), num(a.get("speed"), 1), num(a.get("spread"), .12) * (.35 if m.g["trail"] else 1), num(a.get("grow"), 0), s, fr, m.g["trail"]),
     "swarm": lambda m, a, t, e, P, fr, c, s, ids: Swarm(t, e, P(a.get("around", [0, 0, 0])), np.abs(vec(a.get("space", .8), (.8, .8, .8))), str(a.get("kind", "dots")), c, num(a.get("count"), 40), num(a.get("size"), 1), num(a.get("rise"), 0), num(a.get("grow"), 0), s, fr, num(a.get("speed"), 1)),
     "burst": lambda m, a, t, e, P, fr, c, s, ids: Fountain(t, t + (num(a.get("secs"), 0) or max(.3, e - t)), P(a.get("from", [0, 0, 0])), num(a.get("height"), 1.8), num(a.get("spread"), .5), int(np.clip(num(a.get("count"), 420), 10, 900)), num(a.get("size"), 1), str(a.get("kind", "lava")), c, s, True, fr),
     "plume": lambda m, a, t, e, P, fr, c, s, ids: Plume(t, t + (num(a.get("secs"), 0) or max(.3, e - t)), P(a.get("from", [0, 0, 0])), num(a.get("height"), 2.6), num(a.get("width"), 1), _rgbk(c, (.16, .15, .155) if a.get("kind") != "steam" else (.8, .84, .9)), num(a.get("rate"), 11), num(a.get("size"), 1), s, num(a.get("lean"), .25), num(a.get("speed"), 1), fr),
-    "field": lambda m, a, t, e, P, fr, c, s, ids: Curves(t, e, _shift(field_lines(num(a.get("r"), .9), int(np.clip(num(a.get("lines"), 12), 4, 24))), P(a.get("around", [0, 0, 0]))), _rgbk(c, (.15, .6, 1)), 1.2, fr=fr),
-    "beam": lambda m, a, t, e, P, fr, c, s, ids: Curves(t, e, S.tube(_path(m, a, P, t), num(a.get("r"), .03), seg=10), _rgbk(c, (1, .85, .45)), num(a.get("secs"), .8), fr=fr),
-    "rings": lambda m, a, t, e, P, fr, c, s, ids: Rings(t, e, P(a.get("from", [0, 0, 0])), num(a.get("r"), 1.6), _rgbk(c, (.15, .75, .85)), a.get("axis", "z"), int(np.clip(num(a.get("count"), 4), 1, 10)), num(a.get("speed"), 1), fr),
+    "field": lambda m, a, t, e, P, fr, c, s, ids: Curves(t, e, _shift(field_lines(num(a.get("r"), .9), int(np.clip(num(a.get("lines"), 12), 4, 24)), wire=.011 if m.g["line"] == 1 else m.g["line"] * min(.013, .016 * num(a.get("r"), .9))), P(a.get("around", [0, 0, 0]))), _rgbk(c, m.g["field"]), 1.2, fr=fr),
+    "beam": lambda m, a, t, e, P, fr, c, s, ids: Curves(t, e, S.tube(_path(m, a, P, t), num(a.get("r"), .03) * (m.g["line"] + 1) / 2, seg=10), _rgbk(c, (1, .85, .45)), num(a.get("secs"), .8), fr=fr),
+    "rings": lambda m, a, t, e, P, fr, c, s, ids: Rings(t, e, P(a.get("from", [0, 0, 0])), num(a.get("r"), 1.6), _rgbk(c, (.15, .75, .85)), a.get("axis", "z"), int(np.clip(num(a.get("count"), 4), 1, 10)), num(a.get("speed"), 1), fr, .012 * m.g["line"]),
+    "arcs": lambda m, a, t, e, P, fr, c, s, ids: Curves(t, e, arcs(P(a.get("from", [-.5, 0, 0])), P(a.get("to", [.5, 0, 0])), num(a.get("height"), .4), int(np.clip(num(a.get("lines"), 9), 1, 24)), num(a.get("r"), min(.009, .02 * float(np.linalg.norm(np.array(P(a.get("from", [-.5, 0, 0]))) - np.array(P(a.get("to", [.5, 0, 0]))))) + .0006)) * m.g["line"], vec(a.get("bulge"), (0, -1, 0))), _rgbk(c, m.g["field"]), num(a.get("secs"), .9), fr=fr),
 }
 
 

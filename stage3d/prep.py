@@ -2,7 +2,7 @@
 python prep.py job.json   (job: plan/words paths for tests, or script_b64, story_b64, voice_id, music_id as Make sends them)"""
 import base64, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
-FPS, CHUNK = 24, int(os.environ.get("CHUNK_FRAMES", "100"))
+FPS = 24
 
 
 def audio(event):
@@ -37,8 +37,8 @@ def main():
         words = {"words": w, "total": round(t + 1.0, 3), "how": "silent"}
     if not j.get("plan"):                    # an unattended plan: checked and mended, or refused (then the flat renderer takes over)
         plan, notes = check.prepare(plan, script, words["words"], words["total"]); print("plan usable;", len(notes), "notes"); [print(" -", x) for x in notes]
-    json.dump(plan, open("plan.json", "w")); json.dump(words, open("words.json", "w")); n = int(words["total"] * FPS)
-    ch = [f"{a} {min(n, a + CHUNK)}" for a in range(0, n, CHUNK)]; json.dump(ch, open("chunks.json", "w")); print(words.get("how", "given"), n, "frames", len(ch), "chunks")
+    json.dump(plan, open("plan.json", "w")); json.dump(words, open("words.json", "w")); n = int(words["total"] * FPS); import genres; g = genres.pick(plan); print("look:", g["name"])
+    size = int(os.environ.get("CHUNK_FRAMES") or g["chunk"]); ch = [f"{a} {min(n, a + size)}" for a in range(0, n, size)]; json.dump(ch, open("chunks.json", "w")); print(words.get("how", "given"), n, "frames", len(ch), "chunks")
 
 
 if __name__ == "__main__": main()

@@ -9,6 +9,19 @@ pi = math.pi
 hexc = lambda h: tuple(((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 if int(h[i:i + 2], 16) > 10 else int(h[i:i + 2], 16) / 255 / 12.92 for i in (1, 3, 5))
 
 
+SLEEK = {"#5f7da6": "#121b28", "#c8383f": "#8d2a2e", "#d9d2c2": "#1b2533", "#4a86d8": "#101a28", "#3a4250": "#0a0e15", "#caa46a": "#3b2f22", "#aab4c0": "#8b97a8", "#e0393e": "#b22f34", "#2f6fd6": "#1d56b0", "#a9b3bf": "#6d7888", "#1a1f27": "#0d141e", "#c9a24a": "#c08a3a", "#9aa6b5": "#8b97a8", "#c2cad4": "#7e8a9b", "#7f8791": "#2a323e"}
+
+
+def sleek(f):
+    """In a technology film the same machine wears dark, precise colours."""
+    def g(o, s):
+        P, a = f(o, s)
+        if o.get("genre") == "technology" and not o.get("color"):
+            for p in P: p.color = SLEEK.get(p.color, p.color); p.material = "dark" if p.name == "cone" else p.material
+        return P, a
+    return g
+
+
 def rrect(w, h, r, n=10):
     P = []
     for cx, cz, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
@@ -50,52 +63,134 @@ def gear_mesh(r=.6, teeth=14, thick=.25, hole=.14, tooth=.12):
     f = [q[:, ::-1] for q in f]; return S.mesh(v, f, True, sharp=30)
 
 
-# ------------------------------------------------------------------ the phone, layer by layer
-APPS = ["#3ddc84", "#ff5a5f", "#2f8cff", "#ffd23f", "#8e5cff", "#19c3b1", "#ff8a3c", "#f04fa0", "#53b5ff", "#7bd34f", "#ffffff", "#ff4d4d"]
-
-
 def _screen(w, h, y=0.0, wall=("#0b3f8f", "#7a2fb5")):
-    nx, nz = 2, 40; a = np.array([hexc(wall[0]), hexc(wall[1])]); o = np.array(rrect(w, h, .1)); m = S.extrude(o, .012, .002); t = np.clip((m["v"][:, 2] / h + .5) * .8 + .2 * (m["v"][:, 0] / w + .5), 0, 1)[:, None]
-    m = dict(m); m["col"] = a[0] * t + a[1] * (1 - t); return m
+    a = np.array([hexc(wall[0]), hexc(wall[1])]); m = dict(S.extrude(rrect(w, h, .19, 16), .012, .002)); t = np.clip((m["v"][:, 2] / h + .5) * .8 + .2 * (m["v"][:, 0] / w + .5), 0, 1)[:, None]; m["col"] = a[0] * t + a[1] * (1 - t); return m
 
 
-def _icons(w, h, y):
-    out = []; g = w / 4.6; k = 0
-    for row in range(5):
-        for c in range(4):
-            if row == 4 and False: continue
-            x = (c - 1.5) * g * 1.02; z = h / 2 - .55 - row * g * 1.18 if row < 4 else -h / 2 + .26
-            out.append(tinted(put(S.extrude(rrect(g * .72, g * .72, g * .17, 5), .012, .003), (x, y, z)), APPS[(k * 5 + row) % len(APPS)])); k += 1
-    out.append(tinted(put(S.extrude(rrect(w * .55, .045, .02, 4), .010, .002), (0, y, h / 2 - .22)), "#ffffff"))
-    return joined(out)
+# ------------------------------------------------------------------ hairline drawings on screens and chips
+def ribbon(P, w=.008, closed=False, y=0.0):
+    """A flat line of even width in the x-z plane, facing the viewer."""
+    P = np.array(P, float); n = len(P); nx = np.roll(P, -1, 0) - P; pv = P - np.roll(P, 1, 0)
+    if not closed: nx[-1] = pv[-1]; pv[0] = nx[0]
+    u = lambda d: np.c_[-d[:, 1], d[:, 0]] / (np.linalg.norm(d, axis=1)[:, None] + 1e-9); a, b = u(nx), u(pv); m = a + b; m /= np.maximum((m * a).sum(1), .5)[:, None]; m *= w / 2
+    v = np.r_[P + m, P - m]; i = np.arange(n if closed else n - 1); j = (i + 1) % n; return S.mesh(np.c_[v[:, 0], np.full(2 * n, y), v[:, 1]], [np.stack([i, i + n, j + n, j], 1)], False)
 
 
+arc2 = lambda r, a0=0, a1=360, c=(0, 0), n=None: [(c[0] + r * math.cos(math.radians(q)), c[1] + r * math.sin(math.radians(q))) for q in np.linspace(a0, a1, n or max(8, int(abs(a1 - a0) / 3)))]
+circ = lambda r, w=.006, c=(0, 0): ribbon(arc2(r, 0, 360, c, 121)[:-1], w, True)
+disc2 = lambda r, c=(0, 0): S.mesh(np.array([(c[0], 0, c[1])] + [(x, 0, z) for x, z in arc2(r, 0, 360, c, 49)[:-1]]), [np.array([(0, i + 1, (i + 1) % 48 + 1) for i in range(48)])], False)
+box2 = lambda w, h, r=.02, t=.006, c=(0, 0): ribbon([(x + c[0], z + c[1]) for x, z in rrect(w, h, r, 6)], t, True)
+fill2 = lambda w, h, r=.02, c=(0, 0): (lambda q: S.mesh(np.array([(c[0], 0, c[1])] + [(x + c[0], 0, z + c[1]) for x, z in q]), [np.array([(0, i + 1, (i + 1) % len(q) + 1) for i in range(len(q))])], False))(rrect(w, h, min(r, w / 2 - 1e-3, h / 2 - 1e-3), 5))
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abfgcd"}
+TEAL, WHITEU, COPPER, REDU, DIM = "#2ff0d0", "#e8f2ff", "#ff9348", "#ff5a4a", "#3a5a78"
+
+
+def digits(t, h=.2, w=.012, c=(0, 0)):
+    a = h * .52; g = h * .22; W_ = sum(g if q == ":" else a + g for q in t) - g; x = c[0] - W_ / 2; out = []; z = c[1]; e = w * .25
+    L = {"a": ((0, 1), (1, 1)), "b": ((1, 1), (1, .5)), "c": ((1, .5), (1, 0)), "d": ((0, 0), (1, 0)), "e": ((0, .5), (0, 0)), "f": ((0, 1), (0, .5)), "g": ((0, .5), (1, .5))}
+    for q in t:
+        if q == ":": out += [disc2(w * .8, (x + g * .1, z + k * h * .2)) for k in (-1, 1)]; x += g; continue
+        for s_ in SEG.get(q, "g"): (x0, y0), (x1, y1) = L[s_]; dx, dy = np.sign(x1 - x0) * e, np.sign(y1 - y0) * e; out.append(ribbon([(x + x0 * a + dx, z + (y0 - .5) * h + dy), (x + x1 * a - dx, z + (y1 - .5) * h - dy)], w))
+        x += a + g
+    return out
+
+
+def interface(kind, accent=TEAL):
+    """What a screen shows, as crisp thin lines. kinds: touch, battery, clock, wifi, signal, location, camera, lock, chat, play, sound, heart, photo, none."""
+    A = lambda ms, c: [tinted(m, c) for m in ms]; k = kind
+    if k == "battery": return A([ribbon(arc2(.46, 90, -200), .03)], accent) + A([circ(.50, .005), circ(.42, .004)], DIM) + A([box2(.34, .17, .035, .014, (-.01, -.02)), fill2(.17, .11, .02, (-.075, -.02)), fill2(.025, .07, .01, (.185, -.02))], accent) + A([ribbon([(.03, .29), (-.035, .19), (.03, .19), (-.03, .09)], .014)], WHITEU)
+    if k == "clock": return A(digits("9:41", .30, .017, (0, .28)), WHITEU) + A([ribbon([(-.34, .02), (.34, .02)], .004)], DIM) + A([ribbon([(-.34, -.10 - .1 * i), (-.34 + w, -.10 - .1 * i)], .012) for i, w in enumerate((.68, .5, .6))], DIM) + A([circ(.16, .008, (0, -.68)), disc2(.03, (0, -.68))], accent)
+    if k == "wifi": return A([ribbon(arc2(r, 45, 135, (0, -.28), 40), .030) for r in (.22, .40, .58)] + [disc2(.045, (0, -.24))], accent) + A([circ(.60, .004)], DIM)
+    if k == "signal": return A([fill2(.09, .14 + .13 * i, .02, (-.30 + .15 * i, -.25 + (.14 + .13 * i) / 2)) for i in range(4)], accent) + A([box2(.09, .66, .02, .006, (.30, .08)), circ(.62, .004)], DIM)
+    if k == "location": return A([ribbon([(x, -.9), (x * .4 + .1, .9)], .004) for x in (-.5, -.2, .15, .5)] + [ribbon([(-.62, z), (.62, z + .18)], .004) for z in (-.7, -.35, 0, .35, .65)], DIM) + A([ribbon(arc2(.17, -30, 210, (0, .16)) + [(0, -.16)], .020, True), disc2(.055, (0, .16))], accent) + A([circ(.10, .006, (0, -.2)), circ(.2, .004, (0, -.2))], accent)
+    if k == "camera": return A([circ(.40, .012), circ(.34, .004)], WHITEU) + A([ribbon([(.34 * math.cos(q), .34 * math.sin(q)), (.17 * math.cos(q + 1.25), .17 * math.sin(q + 1.25))], .008) for q in np.arange(6) * pi / 3], accent) + A([box2(1.05, 1.5, .06, .004)], DIM)
+    if k == "lock": return A([box2(.40, .32, .05, .018, (0, -.10)), ribbon([(-.12, .06), (-.12, .18)] + arc2(.12, 180, 0, (0, .18)) + [(.12, .18), (.12, .06)], .018), disc2(.03, (0, -.08)), ribbon([(0, -.09), (0, -.17)], .014)], accent) + A([circ(.46, .004)], DIM)
+    if k == "chat": return A([box2(.62, .22, .08, .007, (-.18, .50)), box2(.5, .22, .08, .007, (-.24, -.12))], DIM) + A([fill2(.62, .22, .08, (.18, .19)), fill2(.44, .22, .08, (.27, -.43))], "#127f78") + A([ribbon([(-.42, .53), (.02, .53)], .012), ribbon([(-.42, .47), (-.12, .47)], .012), ribbon([(-.42, -.12), (-.1, -.12)], .012), ribbon([(-.06, .19), (.4, .19)], .012), ribbon([(.12, -.43), (.4, -.43)], .012)], WHITEU)
+    if k == "play": return A([circ(.40, .012), ribbon([(-.10, .17), (.19, 0), (-.10, -.17)], .02, True)], accent) + A([ribbon([(-.5, -.66), (.5, -.66)], .010)], DIM) + A([ribbon([(-.5, -.66), (-.1, -.66)], .016), disc2(.03, (-.1, -.66))], WHITEU)
+    if k == "sound": h = [.12, .3, .52, .24, .7, .95, .6, .34, .8, .5, .26, .4, .14]; return A([fill2(.034, .75 * q, .017, (-.48 + .08 * i, 0)) for i, q in enumerate(h)], accent) + A([ribbon([(-.56, 0), (.56, 0)], .003)], DIM)
+    if k == "heart": t = np.linspace(0, 2 * pi, 80)[:-1]; return A([ribbon(np.c_[.022 * 16 * np.sin(t) ** 3, .022 * (13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)) + .1], .016, True)], REDU) + A([ribbon([(-.56, -.6), (-.2, -.6), (-.12, -.46), (-.03, -.82), (.05, -.38), (.12, -.6), (.56, -.6)], .010)], accent)
+    if k == "photo": return A([box2(1.0, .72, .05, .010)], WHITEU) + A([ribbon([(-.46, -.28), (-.18, .10), (.04, -.14), (.18, .02), (.46, -.28)], .012), circ(.07, .010, (.26, .18))], accent)
+    if k == "touch": return A([circ(.46, .004), circ(.30, .004)], DIM) + A([circ(.155, .012)], accent) + A([ribbon([(math.cos(q) * .38, math.sin(q) * .38), (math.cos(q) * .46, math.sin(q) * .46)], .008) for q in np.arange(4) * pi / 2], accent) + A([ribbon(arc2(.38, 20 + 90 * i, 70 + 90 * i), .004) for i in range(4)], WHITEU)
+    return []
+
+
+def bars(w, h): return [tinted(m, WHITEU) for m in digits("9:41", .072, .009, (-w / 2 + .22, h / 2 - .135))] + [tinted(m, WHITEU) for m in (box2(.105, .052, .014, .006, (w / 2 - .20, h / 2 - .135)), fill2(.07, .032, .006, (w / 2 - .212, h / 2 - .135)), fill2(.30, .012, .005, (0, -h / 2 + .06)))]
+
+
+# ------------------------------------------------------------------ circuit boards
+def wiring(w, h, chips, seed=3, lanes=9, pitch=.030, wire=.0075):
+    """Bundles of parallel tracks that leave the chips, bend at 45 degrees and end in ringed holes."""
+    R = np.random.default_rng(seed); T, V = [], []; X, Z = w / 2 - .04, h / 2 - .04
+    for cx, cz, cw, ch in chips:
+        for side in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            m = max(3, int(min(lanes, (ch if side[0] else cw) / pitch * .8))); L1, L2 = R.uniform(.05, .14), R.uniform(.08, .5) * (w if side[0] else h) * .5; tw = R.choice([-1, 1]); d45 = R.uniform(.06, .24)
+            for i in range(m):
+                o = (i - (m - 1) / 2) * pitch; k = o * tw; p0 = np.array([cx + side[0] * cw / 2 + side[1] * o, cz + side[1] * ch / 2 + side[0] * o]); s_ = np.array(side, float); q = np.array([side[1], side[0]], float) * tw
+                p1 = p0 + s_ * (L1 - k * .41 + .15); p2 = p1 + (s_ + q) * d45; p3 = p2 + s_ * (L2 + .06 * (i % 3)); P = np.array([p0, p1, p2, p3])
+                bad = [j for j in range(1, 4) if abs(P[j, 0]) > X or abs(P[j, 1]) > Z]
+                if bad: P = P[:bad[0]]
+                if len(P) < 2 or any(abs(P[-1, 0] - a) < c / 2 + .02 and abs(P[-1, 1] - b) < d / 2 + .02 for a, b, c, d in chips): continue
+                T.append(ribbon(P, wire)); e = P[-1]; V.append(ribbon([(e[0] + .013 * math.cos(a), e[1] + .013 * math.sin(a)) for a in np.arange(12) * pi / 6], .010, True))
+    return T, V
+
+
+def chip_marks(cx, cz, cw, ch, c="#7f93ab"):
+    u = min(cw, ch); return [tinted(m, c) for m in [box2(cw * .84, ch * .84, .012, .0045 * max(1, u / .5), (cx, cz)), disc2(u * .035, (cx - cw * .34, cz + ch * .34))] + [ribbon([(cx - cw * .22, cz + ch * (.10 - .13 * i)), (cx - cw * .22 + cw * q, cz + ch * (.10 - .13 * i))], u * .028) for i, q in enumerate((.44, .30, .37))]]
+
+
+def passives(spots):
+    """Tiny two-ended parts: dark or tan body between bright solder ends."""
+    b, e = [], []
+    for x, z, a, turn in spots:
+        L, W_ = (.052 * a, .028 * a); s1, s2 = ((L, .022 * a, W_), (L * .26, .025 * a, W_ * 1.06)) if not turn else ((W_, .022 * a, L), (W_ * 1.06, .025 * a, L * .26)); b.append(put(S.rounded_box(s1, .002, 2), (x, 0, z)))
+        for q in (-1, 1): e.append(put(S.rounded_box(s2, .003, 2), (x + (0 if turn else q * L * .42), 0, z + (q * L * .42 if turn else 0))))
+    return b, e
+
+
+def screws(P, r=.045):
+    return [put(S.revolve([(0, 0), (r, 0), (r, .014), (r * .86, .022), (r * .50, .022), (r * .44, .006), (0, .006)], 36), (x, y, z), (90, 0, 0)) for x, y, z in P]
+
+
+# ------------------------------------------------------------------ the phone, layer by layer
 def phone(o, s):
-    Part, merge, _ = tools(); w, h = 1.5, 3.1; lines = lambda n, L, across: [((q - (n - 1) / 2) * L / (n - 1)) for q in range(n)]
-    rows = [put(S.tube([(-w * .45, 0, 0), (w * .45, 0, 0)], .013, seg=8, n=3, smooth_path=False), (0, 0, z)) for z in lines(15, h * .9, 0)]; dia = lambda x, z: put(S.extrude([(-.036, 0), (0, -.036), (.036, 0), (0, .036)], .006, .001), (x, 0, z))
-    X = lines(8, w * .82, 1); Z = lines(15, h * .9, 0); cols = [put(S.tube([(0, 0, -h * .45), (0, 0, h * .45)], .013, seg=8, n=3, smooth_path=False), (x, 0, 0)) for x in X]
-    rows += [dia((X[i] + X[i + 1]) / 2, z) for i in range(7) for z in Z]; cols += [dia(x, (Z[i] + Z[i + 1]) / 2) for i in range(14) for x in X]
-    B = lambda *a, **k: Part(*a, **k); P = []
-    P.append(B("glass", S.extrude(rrect(w - .03, h - .03, .19), .035, .012), "clear", at=(0, -.115, 0)))
-    P.append(B("columns", joined([tinted(q, "#ff9d3c") for q in cols]), "lit", at=(0, -.091, 0), hidden=not o.get("grid")))
-    P.append(B("rows", joined([tinted(q, "#35d3ff") for q in rows]), "lit", at=(0, -.078, 0), hidden=not o.get("grid")))
-    P.append(B("display", _screen(w - .10, h - .10), "lit", at=(0, -.062, 0)))
-    P.append(B("icons", _icons(w - .10, h - .10, 0), "lit", at=(0, -.0705, 0)))
-    P.append(B("panel", S.extrude(rrect(w - .07, h - .07, .17), .03, .006), "dark", "#0a0d13", at=(0, -.040, 0)))
-    P.append(B("battery", merge([put(S.rounded_box((.92, .085, 1.55), .035), (-.12, 0, -.45))]), "plastic", "#2b3038", at=(0, .03, 0)))
-    P.append(B("battery label", put(S.extrude(rrect(.6, .34, .03), .006, .001), (-.12, -.046, -.35)), "paper", "#dfe4ea", at=(0, .03, 0)))
-    bd = [put(S.extrude(rrect(1.24, .74, .05), .025, .004), (0, .02, .93)), put(S.extrude(rrect(.2, 1.5, .03), .025, .004), (.5, .02, -.15))]
-    P.append(B("board", merge(bd), "plastic", "#14603f", at=(0, .03, 0)))
-    P.append(B("chip", merge([put(S.rounded_box((.36, .05, .36), .012), (-.32, -.022, .93))]), "dark", "#20262f", at=(0, .03, 0)))
-    P.append(B("parts", merge([put(S.rounded_box((a, .04, b), .01), (x, -.02, z)) for x, z, a, b in ((.08, 1.08, .26, .2), (.08, .82, .26, .2), (.42, .8, .2, .3), (.5, .3, .12, .3), (.5, -.1, .12, .22), (.5, -.5, .12, .3), (-.32, .66, .3, .1))]), "steel", "#98a3b0", at=(0, .03, 0)))
-    P.append(B("frame", ring_plate(w, h, .2, .045, .23), "steel", o.get("color", "#8e99a8"), at=(0, .0, 0)))
-    P.append(B("back", S.extrude(rrect(w - .02, h - .02, .19), .03, .012), "ceramic", o.get("back", "#26405f"), at=(0, .105, 0)))
-    cam = [put(S.revolve([(0, 0), (.15, 0), (.15, .05), (.12, .07), (0, .07)], 48), (x, .11, z), (-90, 0, 0)) for x, z in ((.45, 1.2), (.45, .82))]
-    P.append(B("cameras", merge(cam), "dark", "#10151d", at=(0, .0, 0)))
-    P.append(B("buttons", merge([put(S.rounded_box((.03, .06, .42), .012), (w / 2 + .005, 0, .55)), put(S.rounded_box((.03, .06, .22), .012), (w / 2 + .005, 0, .1))]), "steel", o.get("color", "#8e99a8")))
-    Y = {"glass": -1.55, "columns": -.88, "rows": -.80, "icons": -.30, "display": -.30, "panel": -.28, "battery": .25, "battery label": .25, "board": .25, "chip": .25, "parts": .25, "frame": .62, "buttons": .62, "back": 1.0, "cameras": 1.0}
-    for p in P: p.burst = np.array([0, Y[p.name], 0.]); p.reveal = p.name in ("rows", "columns")
-    return P, {"screen": (0, -.15, 0), "chip": (-.32, -.02, .93), "top": (0, 0, 1.55)}
+    Part, merge, _ = tools(); w, h, D = 1.5, 3.1, .15; lines = lambda n, L: [((q - (n - 1) / 2) * L / (n - 1)) for q in range(n)]; B = Part; P = []; sw, sh = w - .085, h - .085
+    X, Z = lines(8, w * .82), lines(15, h * .9); hx, hz = (X[1] - X[0]) / 2, (Z[1] - Z[0]) / 2; k = .84; dia = lambda x, z: ribbon([(x - hx * k, z), (x, z - hz * k), (x + hx * k, z), (x, z + hz * k)], .0062, True)      # real touch electrodes: chains of diamonds that never meet
+    rows, cols = [], []
+    for z in Z: rows += [dia(X[i] + hx, z) for i in range(7)] + [ribbon([(x - hx * (1 - k) - .003, z), (x + hx * (1 - k) + .003, z)], .009) for x in X] + [ribbon([(X[-1] + .02, z), (w / 2 - .05, z)], .0055)]
+    for x in X: cols += [dia(x, Z[i] + hz) for i in range(14)] + [ribbon([(x, z - hz * (1 - k) - .003), (x, z + hz * (1 - k) + .003)], .009) for z in Z] + [ribbon([(x, Z[0] - .02), (x, -h / 2 + .035)], .0055)]
+    solid = lambda x, z: S.mesh(np.array([(x - hx * k, 0, z), (x, 0, z - hz * k), (x + hx * k, 0, z), (x, 0, z + hz * k)]), [np.array([[0, 1, 2, 3]])], False); under = lambda ms, c: [tinted(put(m, (0, .0004, 0)), c) for m in ms]
+    rf, cf = under([solid(X[i] + hx, z) for z in Z for i in range(7)], "#06202c"), under([solid(x, Z[i] + hz) for x in X for i in range(14)], "#24130a")
+    accent = o.get("accent", TEAL); ui = str(o.get("screen", "clock")).lower()
+    P.append(B("glass", S.extrude(rrect(w - .035, h - .035, .215, 16), .018, .006), "clear", "#dff1ff", at=(0, -.078, 0)))
+    P.append(B("columns", joined([tinted(q, "#ff8a3c") for q in cols]), "lit", at=(0, -.0672, 0), hidden=not o.get("grid")))
+    P.append(B("rows", joined([tinted(q, "#2fd8ff") for q in rows]), "lit", at=(0, -.0660, 0), hidden=not o.get("grid")))
+    P.append(B("electrodes", joined(rf + cf), "lit", at=(0, -.0668, 0), hidden=not o.get("grid")))
+    wall = _screen(sw, sh, wall=("#050a14", "#0a1626")); P.append(B("display", wall, "lit", at=(0, -.056, 0)))
+    pic = [tinted(m, m["col"][0]) for m in interface(ui, accent)] if ui not in ("none", "off") else []; P.append(B("icons", joined(pic + bars(sw, sh)) if ui != "off" else joined([tinted(fill2(.01, .01), "#0a1626")]), "lit", at=(0, -.0634, 0)))
+    P.append(B("notch", put(S.extrude(rrect(.34, .085, .042, 10), .003, .001), (0, 0, h / 2 - .145)), "rubber", "#020305", at=(0, -.0655, 0)))
+    P.append(B("lens", merge([put(S.revolve([(0, 0), (.024, 0), (.024, .003), (.014, .005), (0, .005)], 30), (.11, 0, h / 2 - .145), (90, 0, 0))]), "screen", "#1c3550", at=(0, -.0665, 0)))
+    P.append(B("panel", S.extrude(rrect(w - .06, h - .06, .20, 16), .020, .004), "dark", "#070b12", at=(0, -.040, 0)))
+    fl = [ribbon([(-.3 + .012 * i, -h / 2 + .30), (-.3 + .012 * i, -h / 2 + .06)], .004) for i in range(14)]; P.append(B("ribbon", joined([tinted(q, "#b5702c") for q in fl]), "lit", at=(0, -.028, 0)))
+    P.append(B("battery", merge([put(S.rounded_box((.86, .055, 1.62), .02), (-.17, 0, -.42))]), "plastic", "#0f1722", at=(0, .012, 0)))
+    P.append(B("battery label", joined([tinted(q, "#8fa4bd") for q in [box2(.72, 1.46, .03, .005, (-.17, -.42)), ribbon([(-.45, .12), (.02, .12)], .014), ribbon([(-.45, .05), (-.12, .05)], .008), ribbon([(-.45, .0), (-.06, .0)], .008), circ(.045, .006, (.10, .09)), ribbon([(-.17, -.95), (-.17, -.60)], .006)]] + [tinted(ribbon([(-.17 + .10, -.72), (-.17 - .06, -.80), (-.17 + .06, -.80), (-.17 - .10, -.88)], .010), accent)]), "lit", at=(0, -.0165, 0)))
+    ch = [(-.30, .98, .34, .34), (.12, 1.07, .22, .20), (.12, .80, .22, .20), (.52, -.55, .16, .24)]; tr, vi = wiring(1.30, .80, [(a, b - .93, c, d) for a, b, c, d in ch[:3]], 5, 8, .026, .0055); up = lambda ms: [put(m, (0, 0, .93)) for m in ms]
+    P.append(B("board", merge([put(S.extrude(rrect(1.32, .82, .05), .018, .003), (0, .02, .93)), put(S.extrude(rrect(.24, 1.72, .03), .018, .003), (.53, .02, -.28))]), "dark", o.get("board", "#0a1c2a"), at=(0, .012, 0)))
+    P.append(B("traces", joined([tinted(q, "#c9803a") for q in up(tr) + [ribbon([(.45 + .024 * i, .50), (.45 + .024 * i, -1.08 + .05 * (i % 3))], .0055) for i in range(7)]] + [tinted(q, "#f0b35c") for q in up(vi)]), "lit", at=(0, .0218, 0)))
+    P.append(B("chip", merge([put(S.rounded_box((.34, .036, .34), .008), (-.30, 0, .98))]), "dark", "#111a26", at=(0, .006, 0))); P.append(B("chip marks", joined(chip_marks(-.30, .98, .34, .34)), "lit", at=(0, -.0128, 0)))
+    P.append(B("parts", merge([put(S.rounded_box((c, .030, d), .006), (a, 0, b)) for a, b, c, d in ch[1:]]), "dark", "#141d2a", at=(0, .008, 0)))
+    R = np.random.default_rng(4); sp = [(x, z, .8, t) for x, z, t in [(-.56, .80 + .055 * i, 0) for i in range(7)] + [(-.42 + .05 * i, .70, 1) for i in range(8)] + [(.32, .70 + .05 * i, 0) for i in range(10)] + [(.45, .40 - .06 * i, 0) for i in range(9)] + [(.60, .30 - .07 * i, 0) for i in range(7)]]; pb, pe = passives(sp)
+    P.append(B("small parts", merge(pb), "rubber", "#2a2019", at=(0, .012, 0))); P.append(B("solder", merge(pe), "steel", "#cdd6e2", at=(0, .012, 0)))
+    P.append(B("screws", merge(screws([(-.60, .012, 1.28), (.60, .012, 1.28), (-.60, .012, .57), (.62, .012, -1.10), (.45, .012, .55)], .032)), "steel", "#aab6c6"))
+    P.append(B("frame", ring_plate(w, h, .23, .028, D, .012, 22), "metal", o.get("color", "#aab6c8"), at=(0, .0, 0)))
+    P.append(B("bands", merge([put(S.rounded_box((.032, D * .8, .014), .002, 2), (x, 0, z)) for x in (-w / 2 + .013, w / 2 - .013) for z in (1.12, -1.12)]), "rubber", "#2b3442"))
+    P.append(B("back", S.extrude(rrect(w - .035, h - .035, .215, 16), .016, .006), "dark", o.get("back", "#0d1420"), at=(0, .072, 0)))
+    P.append(B("charging coil", put(S.coil(.17, .40, 11, .0085, 0, 8), (0, .055, -.42), (90, 0, 0)), "copper", "#e07a34"))
+    cam = [put(S.revolve([(0, 0), (.15, 0), (.15, .035), (.135, .045), (.112, .045), (.108, .03), (0, .03)], 60), (x, .078, z), (-90, 0, 0)) for x, z in ((.42, 1.18), (.42, .80), (.10, .99))]
+    P.append(B("cameras", merge(cam), "steel", "#5b6675")); P.append(B("camera glass", merge([put(S.ellipsoid((.19, .19, .03)), (x, .112, z), (-90, 0, 0)) for x, z in ((.42, 1.18), (.42, .80), (.10, .99))]), "screen", "#13253a"))
+    P.append(B("buttons", merge([put(S.rounded_box((.016, .045, a), .007), (w / 2 + .005, 0, z)) for a, z in ((.40, .50),)] + [put(S.rounded_box((.016, .045, .22), .007), (-w / 2 - .005, 0, z)) for z in (.62, .34)]), "metal", o.get("color", "#aab6c8")))
+    Y = {"glass": -1.572, "electrodes": -.8622, "columns": -.8628, "rows": -.864, "icons": -.29, "notch": -.29, "lens": -.29, "display": -.29, "panel": -.28, "ribbon": -.28, "battery": .25, "battery label": .25, "board": .25, "traces": .25, "chip": .25, "chip marks": .25, "parts": .25, "small parts": .25, "solder": .25, "screws": .25, "frame": .62, "bands": .62, "buttons": .62, "back": 1.05, "charging coil": 1.05, "cameras": 1.05, "camera glass": 1.05}
+    for p in P: p.burst = np.array([0, Y[p.name], 0.]); p.reveal = p.name in ("rows", "columns", "electrodes")
+    return P, {"screen": (0, -.09, 0), "chip": (-.30, -.02, .98), "top": (0, 0, 1.55), "crossing": (X[4], -.93, Z[9])}
 
 
 # ------------------------------------------------------------------ a pointing hand; the fingertip is at the origin
@@ -105,18 +200,36 @@ def hand(o, s):
     for i, (x, z) in enumerate(((.24, -.02), (.43, -.06), (.59, -.13))): r = .118 - .011 * i; L += [rod((x, -1.42, z), (x + .01, -1.04 + .05 * i, z - .02), r + .015, r), rod((x + .01, -1.04 + .05 * i, z - .02), (x, -1.08 + .04 * i, z - .29), r, r * .95), rod((x, -1.08 + .04 * i, z - .29), (x - .01, -1.36, z - .30), r * .95, r * .85)]
     L += [rod((-.04, -1.72, -.18), (-.10, -1.38, -.28), .135, .115), rod((-.10, -1.38, -.28), (.10, -1.13, -.36), .112, .088)]                                                          # thumb
     m = S.blob(L, 120, .055); q = np.linspace(0, 1, 9); nail = S.ellipsoid((.125, .19, .05), 40, 24)
+    if o.get("style", "scan" if o.get("genre") == "technology" else "skin") == "scan":        # technology films: the finger as a precise scan, no clay
+        q = np.r_[np.linspace(0, .17, 36), np.linspace(.18, 2.4, 130)]; rad = .098 + .020 * np.clip((q - .17) / .33, 0, 1) - .008 * np.exp(-((q - .62) / .07) ** 2) + .010 * np.exp(-((q - .74) / .12) ** 2) - .008 * np.exp(-((q - 1.30) / .08) ** 2) + .016 * np.exp(-((q - 1.46) / .16) ** 2) + .012 * np.clip((q - 1.5) / .8, 0, 1)
+        rad[:36] = .098 * np.maximum(.015, 1 - (1 - q[:36] / .17) ** 2.1) ** .5; top = .012 * np.clip((q - .3) / .3, 0, 1); C = np.c_[0 * q, -q, top + .055 * np.sin(np.clip((q - .55) / 1.3, 0, 1) * pi) - .10 * np.clip((q - 1.2) / 1.2, 0, 1) ** 1.6]
+        m = S.tube(C, .1, seg=80, smooth_path=False, flat=1.12, rad=lambda _: rad); L = lambda pts, w, c: tinted(put(ribbon(pts, w), (0, 0, 0)), c)
+        def on_top(x, y): r = np.interp(-y, q, rad); return np.interp(-y, q, C[:, 2]) + math.sqrt(max(0, 1 - min(.98, abs(x) / r) ** 2)) * r * 1.12 + .003
+        def wrap(P, w, c, closed=False): g = ribbon([(x, y) for x, y in P], w, closed); v = g["v"].copy(); g["v"] = np.array([(a, b, on_top(a, b)) for a, _, b in v]); return tinted(g, c)
+        sk = 0; nl = [(x * (1 - .10 * (zz < 0)), -.150 + zz) for x, zz in rrect(.128, .185, .058, 10)]; lines = [wrap(nl, .0055, "#c9f6ff", True)] + [wrap([(x * f, -.150 + (zz + .150) * f) for x, zz in nl], .012, "#0b2734", True) for f in np.linspace(.92, .08, 8)] + [wrap([(x, -y0 - .010 * (1 - (x / .07) ** 2)) for x in np.linspace(-.07, .07, 15)], .0035, "#2f9fc4") for y0 in (.595, .625, .655, 1.27, 1.305, 1.34)]
+        return [Part("skin", m, "holo", o.get("color", "#39cfff")), Part("nail", joined(lines), "lit")], {"tip": (0, 0, 0), "nail": (0, -.1, .1)}
     c = o.get("skin", "#c08a63"); arm = S.tube([(.13, -1.9, -.12), (.13, -2.35, -.12)], .23, .25, seg=40, n=20); cuff = S.tube([(.13, -2.22, -.12), (.13, -2.32, -.12), (.13, -3.1, -.12)], .30, .33, seg=44, n=40)
     return [Part("skin", merge([m, arm]), "hand", c), Part("nail", put(nail, (0, -.115, .083), (-9, 0, 0)), "hand", "#ecc4ac"), Part("sleeve", cuff, "fabric", o.get("sleeve", "#2f6fd6"))], {"tip": (0, 0, 0), "nail": (0, -.1, .1)}
 
 
 # ------------------------------------------------------------------ electronics and machines
 def board(o, s):
-    Part, merge, _ = tools(); R = np.random.default_rng(3); base = S.rounded_box((3.2, 2.2, .1), .03); tr = []
-    for i in range(26):
-        x0 = -.42 + .84 * (i % 13) / 12; sg = 1 if i < 13 else -1; a = R.uniform(.25, .75); x1 = x0 + sg * 0 + (x0 * 2.4); tr.append(S.tube([(x0, sg * .42, .056), (x0, sg * (.42 + .16), .056), (x1, sg * (.42 + .16 + abs(x1 - x0) * .55), .056), (x1, sg * 1.02, .056)], .010, seg=6, n=30, smooth_path=False))
-    chip = put(S.rounded_box((.84, .84, .14), .025), (0, 0, .12)); lid = put(S.rounded_box((.5, .5, .03), .01), (0, 0, .195)); pins = [put(S.rounded_box((.03, .12, .03), .006), (x, y, .075)) for x in np.linspace(-.37, .37, 13) for y in (-.45, .45)] + [put(S.rounded_box((.12, .03, .03), .006), (x, y, .075)) for y in np.linspace(-.37, .37, 13) for x in (-.45, .45)]
-    caps = [put(S.revolve([(0, 0), (.11, 0), (.11, .26), (.09, .28), (0, .28)], 40), (x, y, .05)) for x, y in ((-1.3, .75), (-1.02, .75), (1.3, -.75), (1.3, -.45))]; small = [put(S.rounded_box((.16, .08, .06), .01), (x, y, .08)) for x, y in ((-1.2, .1), (-1.2, -.1), (-1.2, -.3), (1.15, .2), (1.15, .4), (1.15, 0), (.8, .85), (.55, .85), (-.6, -.85), (-.35, -.85))]; mem = [put(S.rounded_box((.34, .62, .1), .015), (x, -.62 if x < 0 else .55, .1)) for x in (-1.05, 1.3)]
-    return [Part("board", base, "plastic", o.get("color", "#146045")), Part("traces", merge(tr), "copper", "#e8a94d"), Part("chip", chip, "dark", "#1a2029"), Part("lid", lid, "steel"), Part("pins", merge(pins), "steel"), Part("capacitors", merge(caps), "plastic", "#2b5fb5"), Part("resistors", merge(small), "ceramic", "#c9b48a"), Part("memory", merge(mem), "dark", "#22303a")], {"chip": (0, 0, .25), "left": (-1.6, 0, .1), "right": (1.6, 0, .1)}
+    """A detailed board lying flat: bundles of gold tracks, ringed holes, chips with marks, coils, capacitors, connectors."""
+    Part, merge, _ = tools(); W_, H_ = 3.2, 2.2; flat = lambda ms, z: [put(m, (0, 0, z), (-90, 0, 0)) for m in ms]        # drawn upright like a screen, then laid down
+    chips = [(0, 0, .80, .80), (-1.12, .52, .46, .62), (1.16, .48, .40, .40), (1.10, -.62, .56, .34), (-1.08, -.66, .34, .34)]; tr, vi = wiring(W_, H_, chips, 8, 14, .034, .0085); T = .05
+    R = np.random.default_rng(2); sp = []
+    for cx, cz, cw, ch in chips:
+        for sx in (-1, 1):
+            for i in range(int(ch / .11)): sp.append((cx + sx * (cw / 2 + .13 + .10 * (i % 2)), cz - ch / 2 + .08 + .11 * i, 1.25, 0))
+    sp += [(-.55 + .075 * i, .86, 1.25, 1) for i in range(15)] + [(-.40 + .075 * i, -.88, 1.25, 1) for i in range(12)]; sp = [q for q in sp if abs(q[0]) < W_ / 2 - .08 and abs(q[1]) < H_ / 2 - .08 and not any(abs(q[0] - a) < c / 2 + .04 and abs(q[1] - b) < d / 2 + .04 for a, b, c, d in chips)]
+    pb, pe = passives(sp); lay = lambda ms, z: [put(m, (0, 0, z), (-90, 0, 0)) for m in ms]
+    body = [put(S.rounded_box((c, d, .085), .012), (a, b, T + .045)) for a, b, c, d in chips[1:]]; caps = [put(S.revolve([(0, 0), (.085, 0), (.085, .02), (.078, .026), (.085, .034), (.085, .20), (.077, .212), (0, .212)], 48), (x, y, T)) for x, y in ((-1.46, -.35), (-1.46, -.13), (.66, .80), (.86, .80))]
+    ind = [put(S.coil(.055, .055, 7, .012, .10, 10), (x, y, T + .07)) for x, y in ((1.46, .05), (1.46, -.18))]; conn = [put(S.rounded_box((.52, .20, .13), .015), (-.20, -1.02, T + .06))]; pins = [put(S.rounded_box((.016, .22, .014), .003, 2), (-.42 + .034 * i, -1.10, T + .012)) for i in range(14)]
+    fingers = [tinted(fill2(.036, .13, .004, (-1.35 + .052 * i, 1.02)), "#f2b34a") for i in range(16)]; bga = [put(S.rounded_box((.80, .80, .05), .010), (0, 0, T + .026)), ]; lid = put(S.rounded_box((.60, .60, .055), .016), (0, 0, T + .075))
+    marks = [m for a, b, c, d in chips[1:] for m in lay(chip_marks(a, b, c, d), T + .0895)] + lay(chip_marks(0, 0, .58, .58, "#4a5a70"), T + .1040)
+    return [Part("board", S.rounded_box((W_, H_, .10), .018), "dark", o.get("color", "#0a1d2b")), Part("traces", joined([tinted(m, "#c07a36") for m in lay(tr, T + .0012)] + [tinted(m, "#f2b75e") for m in lay(vi, T + .0018)] + lay(fingers, T + .0016)), "lit"),
+            Part("chip", merge(bga), "dark", "#101a26"), Part("lid", lid, "steel", "#9aa6b6"), Part("marks", joined(marks), "lit"), Part("memory", merge(body), "dark", "#0e1621"), Part("capacitors", merge(caps), "steel", "#7d8b9d"), Part("resistors", merge([put(m, (0, 0, T + .014), (-90, 0, 0)) for m in pb]), "rubber", "#2c211a"), Part("solder", merge([put(m, (0, 0, T + .014), (-90, 0, 0)) for m in pe]), "steel", "#cfd8e4"),
+            Part("coils", merge(ind), "copper", "#e07a34"), Part("connector", merge(conn), "rubber", "#0c1118"), Part("pins", merge(pins), "gold", "#e8b04a"), Part("screws", merge([put(m, (0, 0, 0)) for m in [put(S.revolve([(0, 0), (.07, 0), (.07, .02), (.06, .032), (.035, .032), (.03, .01), (0, .01)], 40), (x, y, T)) for x in (-1.48, 1.48) for y in (-.97, .97)]]), "steel", "#aeb9c8")], {"chip": (0, 0, .2), "left": (-1.6, 0, .1), "right": (1.6, 0, .1), "memory": (-1.12, .52, .15)}
 
 
 def speaker(o, s):
@@ -156,8 +269,8 @@ def gears(o, s):
 
 
 def laptop(o, s):
-    Part, merge, _ = tools(); keys = [put(S.rounded_box((.155, .15, .03), .01), (-1.0 + .182 * c, .1 - .182 * r, .075)) for r in range(4) for c in range(12)] + [put(S.rounded_box((.9, .15, .03), .01), (0, -.63, .075))]; scr = _screen(2.3, 1.42, wall=("#12306e", "#0e8f8a")); tilt = (-12, 0, 0); hinge = (0, .82, .06)
-    ln = [tinted(put(S.extrude(rrect(w, .05, .02, 3), .010, .002), (-.95 + w / 2, -.012, .45 - .13 * i)), c) for i, (w, c) in enumerate(((.9, "#ffd23f"), (1.4, "#ffffff"), (1.1, "#7fe3ff"), (1.6, "#ffffff"), (.7, "#ff8a5c"), (1.3, "#ffffff"), (1.0, "#9dff8a")))]
+    Part, merge, _ = tools(); keys = [put(S.rounded_box((.155, .15, .03), .01), (-1.0 + .182 * c, .1 - .182 * r, .075)) for r in range(4) for c in range(12)] + [put(S.rounded_box((.9, .15, .03), .01), (0, -.63, .075))]; tech = o.get("genre") == "technology"; scr = _screen(2.3, 1.42, wall=("#050a14", "#0b1a2c") if tech else ("#12306e", "#0e8f8a")); tilt = (-12, 0, 0); hinge = (0, .82, .06)
+    ln = [tinted(put(S.extrude(rrect(w, .022 if o.get("genre") == "technology" else .05, .01, 3), .010, .002), (-.95 + w / 2, -.012, .45 - .13 * i)), c) for i, (w, c) in enumerate(((.9, "#ffd23f"), (1.4, "#ffffff"), (1.1, "#7fe3ff"), (1.6, "#ffffff"), (.7, "#ff8a5c"), (1.3, "#ffffff"), (1.0, "#9dff8a")))]
     up = lambda m, y=0: put(put(m, (0, y, .80)), hinge, tilt)
     return [Part("base", S.rounded_box((2.5, 1.75, .11), .04), "steel", "#a9b3bf"), Part("keys", merge(keys), "dark", "#1a1f27"), Part("touchpad", put(S.rounded_box((.8, .0 + .001 + .02, .02), .004), (0, -.76, .058)), "steel", "#8a95a3"), Part("lid", up(S.extrude(rrect(2.5, 1.6, .08), .06, .02)), "steel", "#a9b3bf"), Part("display", up(scr, -.034), "lit"), Part("lines", up(joined(ln), -.036), "lit")], {"screen": tuple(put({"v": np.zeros((1, 3))}, (0, 0, .8))["v"][0] + np.array(hinge)), "keys": (0, 0, .15)}
 
@@ -177,3 +290,4 @@ def tower(o, s):
 
 
 DEVICES = {"phone": phone, "smartphone": phone, "hand": hand, "finger": hand, "board": board, "circuit": board, "circuit board": board, "speaker": speaker, "motor": motor, "gears": gears, "laptop": laptop, "computer": laptop, "satellite": satellite, "tower": tower, "antenna": tower}
+DEVICES = {k: sleek(f) for k, f in DEVICES.items()}
