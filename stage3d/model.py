@@ -59,6 +59,7 @@ def shape_mesh(p, seed=0):
         R = r or sz[0] / 2; w = num(p.get("wire"), R * .15); a = np.linspace(0, S.TAU, 97); return S.tube(np.c_[R * np.cos(a), R * np.sin(a), 0 * a], w, seg=18, smooth_path=False)
     if k in ("tube", "rod", "pipe", "wire", "arrow"):
         P = [vec(q) for q in (p.get("path") or [[0, 0, -.5], [0, 0, .5]]) if isinstance(q, (list, tuple))]; P = P if len(P) > 1 else [np.zeros(3), np.array([0, 0, 1.])]; w = r or .06
+        if p.get("open"): return half_pipe(P, w)
         if k == "arrow":
             C = S.catmull(P, 60); L = np.linalg.norm(np.diff(C, axis=0), axis=1).sum(); hd = min(.45, 4.5 * w / L)
             return S.tube(P, w, n=80, rad=lambda u: np.where(u < 1 - hd, w, np.maximum(2.6 * w * (1 - u) / hd, .001)))
@@ -76,6 +77,12 @@ def shape_mesh(p, seed=0):
         return S.blob(q or [("ball", (0, 0, 0), .5)], 76, max(.01, num(p.get("melt"), .1)), num(p.get("rough"), 0), seed)
     if k in ("lump", "rock", "cloud", "bush"): m = S.lumpy(seed, num(p.get("rough"), .28)); m["v"] = m["v"] * sz / 2; m["s"] = S.height_s(m["v"]); return m
     return S.ellipsoid(sz)
+
+
+def half_pipe(P, w, wall=.16):
+    """A pipe or tunnel sliced open towards the viewer, so that what is inside can be seen."""
+    C = S.catmull(P, 90) - (0, w * .97, 0); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; B = np.array([0, 1., 0]) - T * T[:, 1:2]; B /= np.linalg.norm(B, axis=1)[:, None] + 1e-9; N = np.cross(T, B); a = np.radians(np.linspace(-96, 96, 26)); q = np.r_[np.c_[np.cos(a), np.sin(a)], np.c_[np.cos(a[::-1]), np.sin(a[::-1])] * (1 - wall)]; k = len(q)
+    v = (C[:, None] + w * (B[:, None] * q[None, :, :1] + N[:, None] * q[None, :, 1:])).reshape(-1, 3); E = np.array(S.earclip(q)); f = [S.grid_faces(len(C), k, wrap_v=True), E[:, ::-1], E + (len(C) - 1) * k]; return S.mesh(v, f, True, s=np.repeat(np.linspace(0, 1, len(C)), k), sharp=40)
 
 
 def repeat_spots(rp, seed, at=(0, 0, 0)):
@@ -453,7 +460,7 @@ class Model:
             q = float(self.ch.get(o.id, "open", 0.0, t))
             if q > 0: sc = sc * np.array([1, max(1e-3, 1 - q), 1]); v *= float(q < .99)      # the front is sliced away down to the cut
         if p.follow == "cone":               # a membrane swings in and out, it does not swell
-            return M @ mat4(at + np.array([0, 0, p.share * self._swing(f"{o.id}.cone", t)])) @ mat4((0, 0, 0), p.rot, sc * max(0, v))
+            return M @ mat4(at + np.array(getattr(p, "axis", (0, 0, 1))) * p.share * self._swing(f"{o.id}.cone", t)) @ mat4((0, 0, 0), p.rot, sc * max(0, v))
         lead = f"{o.id}.{p.follow}" if p.follow else n
         return M @ mat4(at) @ extra @ mat4((0, 0, 0), self._spin(lead, self.ch.get(lead, "rot", p.rot, t), t, (0, 1, 0) if p.follow else None), sc * max(0, v) * self._pulse(n, t))
 

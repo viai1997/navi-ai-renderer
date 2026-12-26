@@ -54,4 +54,11 @@ def name_of(plan):
     t = str(plan.get("topic", "")).lower(); return next((n for n, rx in TOPIC if re.search(rx, t)), "science")
 
 
-def pick(plan): n = name_of(plan); return {**BASE, **GENRES[n], "name": n}
+COLD = dict(bg=((.016, .032, .050), (.130, .225, .300), (.60, .40)), back="bokeh cold", field=(.4, .8, 1), sound=dict(GENRES["nature"]["sound"], bed=("wind", .40)),
+            lights=(((-5.5, -6.5, 6.0), 3.0, 1000, (1, .90, .76)), ((6.5, 5.0, 5.0), 2.6, 1150, (.80, .90, 1)), ((-7, 5, 2.5), 4, 420, (.45, .75, 1)), ((5, -8, .5), 6, 190, (.85, .94, 1))), world=((.03, .05, .08), (.10, .15, .22), (.66, .78, .92), .62))
+
+
+def pick(plan):
+    n = name_of(plan); g = {**BASE, **GENRES[n], "name": n}
+    if n == "nature" and any(isinstance(o, dict) and (o.get("top") in ("snow", "seabed") or str(o.get("kind")).lower() in ("ocean", "penguin", "fish", "octopus", "polar bear", "iceberg")) for o in plan.get("objects") or []): g.update(COLD)      # snow and sea: cold air instead of a green meadow
+    return g

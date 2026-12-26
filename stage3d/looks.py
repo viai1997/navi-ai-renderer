@@ -97,7 +97,7 @@ def material(name, color=None, fillable=False, earth=None):
     mx = new("MixShader"); L.new(tf.outputs["Fac"], mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(tp.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
     # glow on top
     oi = new("ObjectInfo"); em = new("Emission"); em.inputs["Strength"].default_value = 1.6; L.new(oi.outputs["Color"], em.inputs["Color"])
-    lw = new("LayerWeight"); lw.inputs[0].default_value = .5; mr = new("MapRange"); mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = .38, 1.0; L.new(lw.outputs["Facing"], mr.inputs[0]); ml = new("Math", operation="MULTIPLY"); ml.use_clamp = True      # strongest at the edges, so the shape stays readable
+    lw = new("LayerWeight"); lw.inputs[0].default_value = .5; mr = new("MapRange"); mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = (.10, .75) if G.get("edge") and name not in ("glow", "lit", "copper") else (.38, 1.0); L.new(lw.outputs["Facing"], mr.inputs[0]); ml = new("Math", operation="MULTIPLY"); ml.use_clamp = True      # strongest at the edges, so the shape stays readable
     L.new(oi.outputs["Alpha"], ml.inputs[0]); L.new(mr.outputs[0], ml.inputs[1]); al = ml.outputs[0]
     mx = new("MixShader"); L.new(al, mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
     if fillable:

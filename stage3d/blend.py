@@ -143,9 +143,9 @@ def backdrop(kind, w, h):
             im = Image.new("L", (w, h), 0); d = ImageDraw.Draw(im)
             for x, y, b in zip(R.uniform(0, w, n), R.uniform(0, h, n), R.uniform(.35, 1, n)): d.ellipse((x - r * k, y - r * k, x + r * k, y + r * k), fill=int(255 * v * b))
             out += np.asarray(im.filter(ImageFilter.GaussianBlur(.45 * k))).astype("f4")[..., None] / 255 * np.array((.92, .95, 1.0))
-    elif kind == "bokeh":
+    elif kind.startswith("bokeh"):
         for i in range(26):
-            im = Image.new("L", (w, h), 0); r = R.uniform(16, 62) * k; x, y = R.uniform(0, w), h * (.05 + .9 * R.uniform(0, 1)); ImageDraw.Draw(im).ellipse((x - r, y - r, x + r, y + r), fill=255); out += np.asarray(im.filter(ImageFilter.GaussianBlur(r * .10))).astype("f4")[..., None] / 255 * np.array((.95, .80, .28) if i % 3 else (.45, .85, .35)) * R.uniform(.03, .10)
+            im = Image.new("L", (w, h), 0); r = R.uniform(16, 62) * k; x, y = R.uniform(0, w), h * (.05 + .9 * R.uniform(0, 1)); ImageDraw.Draw(im).ellipse((x - r, y - r, x + r, y + r), fill=255); out += np.asarray(im.filter(ImageFilter.GaussianBlur(r * .10))).astype("f4")[..., None] / 255 * np.array(((.95, .80, .28) if i % 3 else (.45, .85, .35)) if kind == "bokeh" else ((.55, .80, 1) if i % 3 else (.95, .92, .80))) * R.uniform(.03, .10)
     elif kind == "grid":
         im = Image.new("L", (w, h), 0); d = ImageDraw.Draw(im); hz = .60 * h
         for i in range(-16, 17): d.line((w / 2 + i * w * .055, hz, w / 2 + i * w * .34, h), fill=255, width=max(1, round(1.1 * k)))
