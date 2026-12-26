@@ -8,7 +8,7 @@ GENRE  Choose the one that fits what is SHOWN most of the time. It sets light, m
 - technology: devices, machines, electronics, vehicles, software, energy. Very sharp and precise: near-black bodies, thin bright metal edges, hairlines of light, few colours (navy, copper #e07a34, one teal accent #2ff0d0; red #ff5a4a only for a warning). Build machines from many exact parts: thin plates, screws, wires, coils, chips, vents, connectors, small gaps between parts. Use materials dark, steel, copper, gold, glass, screen, and glow only for thin lines (0.004 to 0.012 thick). No fat arrows, no balls, no toy colours, no big round corners. Never a cloth or clay look.
 - environment: earth, sea, weather, volcanoes, landscapes. Soft light, rough rock, smoke, water, warm against cold.
 - body: humans, organs, senses, health, microbes. Wet living tissue on dark red: flesh, skin, bone, fat, jelly. Use the ready organs.
-- space: planets, stars, rockets, satellites, light and gravity out there. One hard sun from the left, black shadows, stars behind. Large scale: keep the main body big, others small and far. No ground.
+- space: planets, stars, rockets, satellites, light and gravity out there. One hard sun from the left, black shadows, stars behind. Large scale: keep the main body big, others small and far. No ground. Use the ready earth, moon, sun and planets as they are; put a marker on them as a separate small object just outside the surface.
 - nature: animals, plants, insects. Golden light on green; animals grow real fur and a block with "top":"grass" grows real grass. Use leaf, bark, fur, feather, wood.
 - science: physics, chemistry, food and everyday things on a clean indigo stage. Satin plastic, glass, water, steel in clear colours.
 

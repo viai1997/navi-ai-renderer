@@ -26,7 +26,7 @@ class Stage:
         for o in model.objs.values():
             for p in o.parts:
                 me = self._mesh(p.mesh, f"{o.id}.{p.name}"); me.materials.append(looks.material(p.material, p.color, p.fill is not None, img if p.material == "earth" else None) if p.material != "air" else self._air())
-                b = self._obj(me); self.objs.append((o, p, b)); q = fur.for_part(o, p, self.g)
+                b = self._obj(me); self.objs.append((o, p, b)); b.visible_shadow = not (self.g.get("far_shadows") is False and p.name in ("earth", "globe", "moon", "sun", "clouds", "air", "body", "ball")); q = fur.for_part(o, p, self.g)
                 if q: self.coats[b.name] = self._strands(q)
         for f in model.fx: self._fx(f)
 
@@ -171,6 +171,9 @@ if __name__ == "__main__":
     plan, words, out = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), sys.argv[3]; os.makedirs(out, exist_ok=True); a = sys.argv[4:]
     first, last, step = int(a[0]), int(a[1]), int(a[2]) if len(a) > 2 else 1; scale = float(a[3]) if len(a) > 3 else 1; spp = int(a[4]) if len(a) > 4 else genres.pick(plan)["spp"]
     t0 = time.time(); m = Model(plan, words["words"], words["total"]); st = Stage(m, scale, spp); print("built", round(time.time() - t0, 1), "s", m.notes, flush=True); fr = range(first, last, step); tmp = os.path.join(out, f"_{first}.png")
-    for i in fr: st.shoot((i + .5) / FPS, tmp); finish(tmp, os.path.join(out, f"{i:05d}.jpg"), st.g)
+    c, budget = st.sc.cycles, 60 * float(os.environ.get("RENDER_MINUTES", 65))
+    for k, i in enumerate(fr):
+        a = time.time(); st.shoot((i + .5) / FPS, tmp); finish(tmp, os.path.join(out, f"{i:05d}.jpg"), st.g); d = time.time() - a; left = budget - (time.time() - t0)
+        if d * (len(fr) - k - 1) > left and c.samples > 6: c.samples = max(6, int(c.samples * .75)); c.adaptive_min_samples = min(6, c.samples); print("heavy picture:", round(d), "s, samples now", c.samples, flush=True)      # rather a touch softer than cut off by the clock
     if os.path.exists(tmp): os.remove(tmp)
     print(len(fr), "frames", round((time.time() - t0) / max(1, len(fr)), 2), "s each", flush=True)
