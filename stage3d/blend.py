@@ -97,11 +97,13 @@ class Stage:
             if li: L = f.light(t) if on else None; li.hide_render = L is None; li.data.energy = L[1] if L else 0; li.location = L[0] if L else (0, 0, 0)
             if not on: continue
             if f.kind == "points":
-                P, r, h = f.points(t); P = P.astype("f4").ravel()
+                P, r, h = f.points(t); r = r * f.fade(t); P = P.astype("f4").ravel()
                 for i, o in enumerate(os_):
                     o.matrix_world = Matrix.Identity(4); d = o.data; q = r if len(os_) == 1 else r * (np.digitize(h, (.42, .78)) == i); d.attributes["position"].data.foreach_set("vector", P); d.attributes["radius"].data.foreach_set("value", np.maximum(q, 1e-6).astype("f4")); d.update_tag(); o.update_tag()
             elif f.kind == "lumps":
+                g = f.fade(t)
                 for o, M in zip(os_, f.mats(t)):
+                    if M is not None and g < 1: M = M.copy(); M[:3, :3] *= max(g, 1e-3)
                     o.hide_render = M is None
                     o.matrix_world = Matrix(M.tolist()) if M is not None else FAR; o.update_tag()
             elif f.kind == "rings":

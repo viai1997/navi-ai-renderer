@@ -27,7 +27,7 @@ def main():
             t += .34 if x[-1] in ".!?…" else .16 if x[-1] in ",;:" else 0
         words = {"words": w, "total": round(t + 1.0, 3), "how": "silent"}
     json.dump(plan, open("plan.json", "w")); json.dump(words, open("words.json", "w")); n = int(words["total"] * FPS)
-    ch = [f"{a} {min(n, a + CHUNK)}" for a in range(0, n, CHUNK)]; json.dump(ch, open("chunks.json", "w")); print(words["how"], n, "frames", len(ch), "chunks")
+    ch = [f"{a} {min(n, a + CHUNK)}" for a in range(0, n, CHUNK)]; json.dump(ch, open("chunks.json", "w")); print(words.get("how", "given"), n, "frames", len(ch), "chunks")
 
 
 if __name__ == "__main__": main()

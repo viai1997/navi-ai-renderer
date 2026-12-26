@@ -734,9 +734,9 @@
 "melt",
 "land"
 ],
-"turn": -14,
+"turn": -20,
 "tilt": 12,
-"zoom": 0.98,
+"zoom": 0.92,
 "move": "push"
 },
 "show": [
@@ -963,9 +963,16 @@
 "type": "fill",
 "id": "volcano.conduit",
 "from": 0,
-"to": 0.12,
+"to": 0,
 "at": 0,
-"secs": 0.6
+"secs": 0.05
+},
+{
+"type": "fill",
+"id": "volcano.conduit",
+"to": 0.12,
+"at": "chamber",
+"secs": 0.8
 },
 {
 "type": "fill",
@@ -1485,9 +1492,9 @@
 "mantle3",
 "plate"
 ],
-"turn": -16,
-"tilt": 24,
-"zoom": 1.25,
+"turn": -20,
+"tilt": 26,
+"zoom": 1.12,
 "move": "orbit"
 },
 "show": [
@@ -1638,14 +1645,21 @@
 "type": "fill",
 "id": "volcano.conduit",
 "from": 0,
-"to": 0.1,
+"to": 0,
 "at": 0,
-"secs": 0.1
+"secs": 0.05
 },
 {
 "type": "fill",
 "id": "volcano.chamber",
-"from": 0.1,
+"from": 0.08,
+"to": 0.1,
+"at": 0,
+"secs": 0.05
+},
+{
+"type": "fill",
+"id": "volcano.chamber",
 "to": 1,
 "at": "rock",
 "secs": 1.1

@@ -198,7 +198,9 @@ class Fx:
     """points(t) -> pos (n,3), radius (n,), heat (n,)  |  mats(t) -> matrices for a few shared lumps  |  light(t) -> (pos, energy)"""
     kind, mesh, look, color, light = "points", None, "ball", (.8, .8, .8), None
     def life(self, t): return float(np.clip((t - self.t0) / .3, 0, 1) * np.clip((self.t1 + .5 - t) / .5, 0, 1))
-    def on(self, t): return self.t0 - .01 <= t <= self.t1 + self.tail
+    kill = 1e9                                   # when the set changes, nothing of the old one stays in the air
+    def on(self, t): return self.t0 - .01 <= t <= min(self.t1 + self.tail, self.kill)
+    def fade(self, t): return float(np.clip((self.kill - t) / .4, 0, 1))
     tail = .5
 
 
@@ -320,14 +322,16 @@ class Model:
             sh = [str(x).split(".")[0] for x in need(b)]; cam = b.get("camera") if isinstance(b.get("camera"), dict) else {}
             on = cam.get("on") or []; on = [on] if isinstance(on, str) else on; use = [str(x).split(".")[0] for x in on]
             hd = b.get("hide") or []; hd = [hd] if isinstance(hd, str) else hd; hd = [str(x).split(".")[0] for x in hd]
+            later = {str(q).split(".")[0] for a in (b.get("do") or []) if isinstance(a, dict) and a.get("type") == "show" and a.get("at") not in (None, 0) for q in (a["id"] if isinstance(a.get("id"), list) else [a.get("id")]) if "." not in str(q)}
+            use = [x for x in use if x not in later or x in seen]         # an action brings it in on its own word
             for x in sh + use:
                 if x in self.objs and x not in seen:
                     seen.add(x); t = b["t0"]; self.ch.add(x, "vis", t - (1 if i == 0 else 0), .75, 1.0, "back" if i else "linear")
                     self.shown.setdefault(x, []).append(i)
                 elif x not in self.objs: self.notes.append(f"beat {i}: unknown object {x}")
             for x in hd:
-                if x in self.objs and x not in sh: seen.discard(x); self.ch.add(x, "vis", b["t0"], .45, 0.0, "in")
-            b["stage"] = set(seen)
+                if x in self.objs and x not in sh: seen.discard(x); self.ch.add(x, "vis", b["t0"] - .3, .32, 0.0, "in")       # the old set is gone when the new one grows
+            b["cut"] = i > 0 and not (set(seen) & self.beats[i - 1]["stage"]); b["stage"] = set(seen)
 
     def part_of(self, o, name):
         """A part by its name; 'muscle' finds 'muscles', 'lens cap' finds 'lens', 'leaf' does not find 'leaves'."""
@@ -393,7 +397,8 @@ class Model:
             elif k not in FX: self.notes.append(f"beat {i}: unknown action {k}")
         if k in FX:
             inn = str(a.get("in") or ""); fr = self.frame_of(inn) if inn in self.objs else None; P = lambda r: vec(r) if isinstance(r, (list, tuple)) else (np.linalg.inv(fr(t)) @ np.r_[self.point(r, t), 1])[:3] if fr else self.point(r, t)
-            self.fx.append(FX[k](self, a, t, end, P, fr, color, seed, ids))
+            if i == 0 and k in ("burst", "plume") and num(a.get("at"), 1) == 0: t = -1.7        # the film opens in the middle of the action
+            f = FX[k](self, a, t, end, P, fr, color, seed, ids); f.kill = next((q["t0"] + .04 for q in self.beats[i + 1:] if q.get("hide")), 1e9); self.fx.append(f)
 
     # -------- positions at a moment
     def obj_mat(self, o, t):
@@ -446,7 +451,7 @@ class Model:
                 else: hit = self.part_of(o, q) if q else None; P.append(self.box([hit] if hit else [p for p in o.parts if not p.nofit and not (p.hidden and not self.ch.has(f"{o.id}.{p.name}", "vis"))] or o.parts, o, tm))
             if c.get("room"): r = vec(c["room"]); P = [np.concatenate(P)]; P.append(P[0] + r)       # leave space, for example above a vent
             ctr, dist = fit(np.concatenate(P), az, el, num(c.get("zoom"), 1) or 1); D = b["t1"] - b["t0"]
-            self.cam.add(b["t0"], b["t1"], ctr, dist, az, np.clip(el, -30, 85), c.get("move"), float(np.clip(num(c.get("glide"), 0) or min(1.5, .55 * D + .3), .3, 3))); prev = (az, el)
+            self.cam.add(b["t0"] - (.05 if b["cut"] else 0), b["t1"], ctr, dist, az, np.clip(el, -30, 85), c.get("move"), .05 if b["cut"] else float(np.clip(num(c.get("glide"), 0) or min(1.5, .55 * D + .3), .3, 3))); prev = (az, el)
 
 
 def _rgbk(c, d): return c if c is not None else d

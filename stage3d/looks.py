@@ -53,6 +53,9 @@ def material(name, color=None, fillable=False, earth=None):
         mp = new("MapRange"); a, b = {"glass": (.05, .75), "water": (.42, .95), "ice": (.45, .95), "jelly": (.35, .92)}[name]
         mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = a, b; L.new(lw.outputs["Facing"], mp.inputs["Value"])
         mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
+    if name == "smoke" and min(c) > .35:    # steam: dense in the middle, fading at the rim
+        tr = new("BsdfTransparent"); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .5; mp = new("MapRange"); mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = .42, 0
+        L.new(lw.outputs["Facing"], mp.inputs["Value"]); mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
     if name in ("glow", "lava", "sun"):
         em = new("Emission"); tm = prop("time")
         if name == "glow": em.inputs["Color"].default_value = (*c, 1); em.inputs["Strength"].default_value = 1.8
