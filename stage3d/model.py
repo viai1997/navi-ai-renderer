@@ -242,9 +242,14 @@ class Fountain(Fx):
         s.t0, s.t1, s.at = t0, t1, np.array(at, float); R = np.random.default_rng(seed); s.n = n; s.g = 3.2; v = math.sqrt(2 * s.g * max(.1, height)); a = R.uniform(0, S.TAU, n); q = R.uniform(0, 1, n) ** .7 * spread; q[: int(n * .4)] *= .28
         s.V = np.c_[np.cos(a) * q * v * .55, np.sin(a) * q * v * .55, v * R.uniform(.55, 1.0, n) * (1 - .25 * q)]; s.lf = 2 * s.V[:, 2] / s.g * 1.12; s.ph = R.uniform(0, 1, n); s.r = .030 * size * (.5 + 1.5 * R.uniform(0, 1, n) ** 2.5); s.fr = fr
         if kind != "lava": s.look, s.color, _ = FLOW.get(kind, FLOW["dots"]); s.color = color or s.color; light = False
-        s.lit = light
+        s.lit = light; s.streak = s.look == "lava"
+        if s.streak: s.n = 3 * n; s.r = s.r * .82
     def points(s, t):
-        k = np.floor((t - s.t0) / s.lf + s.ph); born = s.t0 + (k - s.ph) * s.lf; a = t - born; ok = (born >= s.t0 - 1e-6) & (born <= s.t1)
+        if not s.streak: return s.spots(t, t)
+        q = [s.spots(t, t - d) for d in (0, .020, .042)]                     # hot drops fly as short streaks, not as balls
+        return np.concatenate([x[0] for x in q]), np.concatenate([x[1] * k for x, k in zip(q, (1, .8, .55))]), np.concatenate([x[2] - d for x, d in zip(q, (0, .06, .14))])
+    def spots(s, now, t):
+        k = np.floor((now - s.t0) / s.lf + s.ph); born = s.t0 + (k - s.ph) * s.lf; a = np.maximum(t - born, 0); ok = (born >= s.t0 - 1e-6) & (born <= s.t1)
         P = s.V * a[:, None]; P[:, 2] -= .5 * s.g * a * a; P = P + s.at; u = a / s.lf
         if s.fr is not None: M = s.fr(t); P = P @ M[:3, :3].T + M[:3, 3]
         return P, s.r * ok * np.clip(u * 12, 0, 1) * np.clip((1 - u) * 6, 0, 1) * (1.5 - .6 * u), np.clip(1.15 - 1.0 * u, 0, 1)
@@ -259,13 +264,13 @@ class Plume(Fx):
     """Smoke, steam or ash that billows upwards and spreads."""
     kind, tail = "lumps", 5.0
     def __init__(s, t0, t1, at, height=2.6, width=1.0, color=(.16, .15, .155), rate=9.0, size=1.0, seed=0, lean=.25, speed=1.0, fr=None):
-        s.t0, s.t1, s.at, s.h, s.w, s.color = t0, t1, np.array(at, float), height, width, color; s.life_s = 4.2 / speed; s.n = int(min(90, rate * s.life_s) * 1); R = np.random.default_rng(seed)
+        s.t0, s.t1, s.at, s.h, s.w, s.color = t0, t1, np.array(at, float), height, width, color; s.life_s = 4.2 / speed; s.n = int(min(110, 1.7 * rate * s.life_s)); R = np.random.default_rng(seed)
         s.ph = np.arange(s.n) / s.n; s.a = R.uniform(0, S.TAU, s.n); s.q = R.uniform(.1, 1, s.n) ** .6; s.k = R.uniform(.75, 1.3, s.n) * size; s.ro = R.uniform(-1, 1, (s.n, 3)); s.m = R.integers(0, 4, s.n); s.lean = lean; s.fr = fr
     def mats(s, t):
         k = np.floor((t - s.t0) / s.life_s + s.ph); born = s.t0 + (k - s.ph) * s.life_s; a = t - born; ok = (born >= s.t0 - 1e-6) & (born <= s.t1) & (a >= 0); u = a / s.life_s; out = []; M0 = s.fr(t) if s.fr is not None else I4
         for i in range(s.n):
             if not ok[i]: out.append(None); continue
-            w = u[i]; z = s.h * (1 - (1 - w) ** 2.1); sp = s.w * (.08 + .75 * w ** 1.25); r = s.k[i] * s.w * (.10 + .34 * w ** .8) * min(1, w * 9) * min(1, (1 - w) * 3.2)
+            w = u[i]; z = s.h * (1 - (1 - w) ** 2.1); sp = s.w * (.08 + .75 * w ** 1.25); r = s.k[i] * s.w * (.09 + .29 * w ** .8) * min(1, w * 9) * min(1, (1 - w) * 3.2)
             p = s.at + (math.cos(s.a[i] + .5 * w) * s.q[i] * sp * .8 + s.lean * w * w * s.h * .5, math.sin(s.a[i] + .5 * w) * s.q[i] * sp * .6, z)
             m = mat4(p, s.ro[i] * 70 * a[i] * .5 + s.ro[i] * 180, r); out.append(M0 @ m)
         return out
@@ -426,7 +431,7 @@ class Model:
         if ex: at = at + p.at * ex
         if p.name == "front":
             q = float(self.ch.get(o.id, "open", 0.0, t))
-            if q > 0: at = at + np.array([.0, -2.2 * q, -5.5 * q * q]); v *= float(np.clip((1 - q) * 3, 0, 1))
+            if q > 0: sc = sc * np.array([1, max(1e-3, 1 - q), 1]); v *= float(q < .99)      # the front is sliced away down to the cut
         return M @ mat4(at) @ extra @ mat4((0, 0, 0), self._spin(n, self.ch.get(n, "rot", p.rot, t), t), sc * max(0, v) * self._pulse(n, t))
 
     def box(self, parts, o, t, full=True):

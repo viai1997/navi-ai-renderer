@@ -31,7 +31,7 @@ def captions(beats):
             nxt = len(T[i + 1][0]) if i + 1 < len(T) else 0; left = len(T) - 1 - i
             if left == 0 or (stop and len(cur) >= 2 and left > 1) or (stop and re.search(r"[.!?…]$", t[0])) or (gap > .28 and len(cur) >= 2 and left > 1) or L + nxt > (41 if left == 1 else 34) or (L > 20 and left > 2 and re.match(r"^(a|an|the|and|of|in|to|from|with|that|is|are|as|into|through|because|before)$", norm(T[i + 1][0])) and not re.match(r"^(a|an|the|of|to)$", norm(t[0]))): grp.append(cur); cur = []
         for g in grp: out.append(dict(t0=T[g[0]][1], t1=T[g[-1]][2], words=[(T[j][0], key[j]) for j in g]))
-    for a, c in zip(out, out[1:]): a["t1"] = c["t0"] if c["t0"] - a["t1"] < .7 else a["t1"] + .35
+    for a, c in zip(out, out[1:]): a["t1"] = c["t0"] - .06 if c["t0"] - a["t1"] < .7 else a["t1"] + .35
     if out: out[-1]["t1"] += 1.2; out[0]["t0"] = 0
     return out
 
@@ -68,11 +68,15 @@ def faded(im, a, dy=0):
     r = im.copy(); r.putalpha(im.getchannel("A").point(lambda v: int(v * max(0, a)))); return r
 
 
+_y, _x = np.mgrid[0:H, 0:W]; DIM = (1 - .62 * np.exp(-((_y - 1100) / 48) ** 2 - ((_x - W / 2) / 210) ** 2))[..., None].astype("f4")     # a soft shade behind the status line
+
+
 def _init(a, b, c, d): global CAPS, LABS, TOTAL, DIR; CAPS, LABS, TOTAL, DIR = a, b, c, d
 
 
 def paint(i):
     t = (i + .5) / FPS; p = os.path.join(DIR, f"{i:05d}.jpg"); im = Image.open(p).convert("RGB"); im = im if im.size == (W, H) else im.resize((W, H), Image.LANCZOS)
+    im = Image.fromarray((np.asarray(im) * DIM).astype("u1"))
     for t0, t1, q in CAPS:
         if t0 - .06 <= t < t1: a = min(1, (t - t0 + .10) / .14); im.paste(faded(q, a), (0, int(250 - 130 + 10 * (1 - a) ** 2)), faded(q, a))
     for t0, t1, q in LABS:

@@ -70,7 +70,7 @@ class Stage:
             if getattr(f, "lit", False): l = bpy.data.lights.new("pl", "POINT"); l.color, l.shadow_soft_size = (1, .36, .08), .35; li = bpy.data.objects.new("pl", l); self.sc.collection.objects.link(li)
             self.fx.append((f, os_, li))
         elif f.kind == "lumps":
-            if not hasattr(self, "lumps"): self.lumps = [S.lumpy(i, .30, 1.6) for i in range(4)]
+            if not hasattr(self, "lumps"): self.lumps = [S.lumpy(i, .20, 1.25) for i in range(4)]
             mat = self.looks.material("smoke", _srgb(f.color)); ms = [self._mesh(q) for q in self.lumps]; [q.materials.append(mat) for q in ms]; self.fx.append((f, [self._obj(ms[f.m[i]]) for i in range(f.n)], None))
         else:
             me = self._mesh(f.mesh); me.materials.append(self.looks.material("glow", _srgb(f.color), True)); self.fx.append((f, [self._obj(me) for _ in range(f.n if f.kind == "rings" else 1)], None))

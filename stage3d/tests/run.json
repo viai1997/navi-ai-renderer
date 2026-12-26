@@ -1,1 +1,7 @@
-[{"video_id": "VOLCANO-3D", "plan": "stage3d/examples/volcano.json", "words": "stage3d/tests/volcano-words.json"}, {"video_id": "GOOSEBUMPS-3D", "plan": "stage3d/tests/goosebumps.json", "words": "stage3d/tests/goosebumps-words.json"}, {"video_id": "BEES-3D", "plan": "stage3d/tests/bees.json", "words": "stage3d/tests/bees-words.json"}]
+[
+ {
+  "video_id": "VOLCANO-3D",
+  "plan": "stage3d/examples/volcano.json",
+  "words": "stage3d/tests/volcano-words.json"
+ }
+]

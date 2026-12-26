@@ -13,7 +13,7 @@ LOOKS = {
     "metalrock": ("#7a6a5c", .3, .6, (.6, 7)), "leaf": ("#4f9d3a", 0, .5, (.15, 14)), "bark": ("#5e4531", 0, .9, (.9, 8)),
     "skin": ("#d99a78", 0, .48, (.05, 45)), "flesh": ("#c9434a", 0, .35, (.18, 9)), "bone": ("#ece2c8", 0, .5, (.1, 20)), "fat": ("#f1cf7a", 0, .42, (.3, 9)),
     "fur": ("#c78442", 0, .95, (.9, 34)), "feather": ("#e8e2d6", 0, .8, (.4, 30)), "scale": ("#4f8fae", .25, .35, (.2, 40)), "food": ("#e0a050", 0, .5, (.3, 12)),
-    "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, (.5, 3)),
+    "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, None),
     "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None),
     "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "earth": ("#2f7de1", 0, .5, None),
     "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None),
@@ -53,8 +53,9 @@ def material(name, color=None, fillable=False, earth=None):
         mp = new("MapRange"); a, b = {"glass": (.05, .75), "water": (.42, .95), "ice": (.45, .95), "jelly": (.35, .92)}[name]
         mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = a, b; L.new(lw.outputs["Facing"], mp.inputs["Value"])
         mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
-    if name == "smoke" and min(c) > .35:    # steam: dense in the middle, fading at the rim
-        tr = new("BsdfTransparent"); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .5; mp = new("MapRange"); mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = .42, 0
+    if name == "smoke":                     # dense in the middle, fading at the rim, light passes through a little
+        sky = new("NewGeometry"); ad = new("VectorMath", operation="ADD"); ad.inputs[1].default_value = (-.25, -.35, 1.1); L.new(sky.outputs["Normal"], ad.inputs[0]); nm = new("VectorMath", operation="NORMALIZE"); L.new(ad.outputs[0], nm.inputs[0]); L.new(nm.outputs[0], P.inputs["Normal"])     # soft light, as if it went through
+        tr = new("BsdfTransparent"); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .5; mp = new("MapRange"); mp.inputs["From Min"].default_value, mp.inputs["From Max"].default_value = .0, .75; mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = (.42, 0) if min(c) > .35 else (.62, 0)
         L.new(lw.outputs["Facing"], mp.inputs["Value"]); mx = new("MixShader"); L.new(mp.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
     if name in ("glow", "lava", "sun"):
         em = new("Emission"); tm = prop("time")
