@@ -85,9 +85,9 @@ class Stage:
             b["tintf"] = float(ch.get(k, "tintf", 0.0, t)); b["tint"] = [float(x) for x in ch.get(k, "tint", np.array([.5, .5, .5]), t)]; b["time"] = float(t); b["plates"] = float(g[3]) if p.material == "earth" else 0.0
             if p.material == "earth": b.color = (0, 0, 0, 0)
             if p.fill is not None: b["fill"] = float(ch.get(n, "fill", ch.get(o.id, "fill", p.fill, t), t)) * 1.02
-            if p.dynamic and ch.has(o.id, p.dynamic[0]):
-                s = round(float(ch.get(o.id, p.dynamic[0], 0.0, t)), 4)
-                if self.__dict__.setdefault("last", {}).get(n) != s: self.last[n] = s; q = p.dynamic[1](s); b.data.vertices.foreach_set("co", q["v"].astype("f4").ravel()); b.data.attributes["Col"].data.foreach_set("color", np.c_[q["col"], np.ones(len(q["v"]))].astype("f4").ravel()); b.data.update()
+            if p.dynamic and (ch.has(o.id, p.dynamic[0]) or len(p.dynamic) > 2):
+                s = float(ch.get(o.id, p.dynamic[0], p.dynamic[2] if len(p.dynamic) > 2 else 0.0, t)); s = (t, s) if len(p.dynamic) > 2 else (round(s, 4),)
+                if self.__dict__.setdefault("last", {}).get(n) != s: self.last[n] = s; q = p.dynamic[1](*s); b.data.vertices.foreach_set("co", q["v"].astype("f4").ravel()); b.data.attributes["Col"].data.foreach_set("color", np.c_[q["col"], np.ones(len(q["v"]))].astype("f4").ravel()); b.data.update()
             b.update_tag()
         for f, os_, li in self.fx:
             on = f.on(t)

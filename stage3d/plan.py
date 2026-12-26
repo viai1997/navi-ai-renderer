@@ -114,6 +114,7 @@ class Camera:
         az, el, ld = s["az"], s["el"], s["ld"]
         k = {"push": (3, 0, -.16), "pull": (3, 0, .16), "orbit": (min(8 * D, 42), 0, -.03), "orbit_left": (-min(8 * D, 42), 0, -.03),
              "rise": (3, 10, 0), "sink": (3, -9, -.04), "still": (1.2, 0, -.02)}.get(m, (min(4 * D, 16), 0, -.05))
+        if el > 45: k = (max(-4, min(4, k[0])), k[1] * .5, k[2])          # from above, turning the picture makes people dizzy
         return np.r_[s["c"], ld + k[2] * (u - .4), az + k[0] * (u - .4), el + k[1] * (u - .4)]
 
     def at(self, t):

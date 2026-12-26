@@ -12,11 +12,13 @@ LOOKS = {
     "wood": ("#8a5a34", 0, .55, (.2, 9)), "rock": ("#6d6762", 0, .88, (.7, 5)), "soil": ("#5a3a25", 0, .95, (.8, 9)), "sand": ("#d9b27a", 0, .95, (.3, 40)),
     "metalrock": ("#7a6a5c", .3, .6, (.6, 7)), "leaf": ("#4f9d3a", 0, .5, (.15, 14)), "bark": ("#5e4531", 0, .9, (.9, 8)),
     "skin": ("#d99a78", 0, .48, (.05, 45)), "flesh": ("#c9434a", 0, .35, (.18, 9)), "bone": ("#ece2c8", 0, .5, (.1, 20)), "fat": ("#f1cf7a", 0, .42, (.3, 9)),
-    "fur": ("#c78442", 0, .95, (.9, 34)), "feather": ("#e8e2d6", 0, .8, (.4, 30)), "scale": ("#4f8fae", .25, .35, (.35, 26)), "food": ("#e0a050", 0, .5, (.3, 12)),
+    "fur": ("#c78442", 0, .95, (.9, 34)), "feather": ("#e8e2d6", 0, .8, (.4, 30)), "scale": ("#4f8fae", .25, .35, (.2, 40)), "food": ("#e0a050", 0, .5, (.3, 12)),
     "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, (.5, 3)),
     "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None),
     "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "earth": ("#2f7de1", 0, .5, None),
+    "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None),
 }
+PAINTED = {"vcol", "vfur", "vsoft", "sea"}       # colour comes from the model itself
 CLEAR = {"glass", "water", "ice", "jelly"}
 SOFT = {"skin", "flesh", "fat", "jelly", "cloud", "food", "leaf", "snow", "ice"}
 _cache = {}
@@ -36,15 +38,15 @@ def material(name, color=None, fillable=False, earth=None):
     bump = None
     if bmp:
         tx = new("TexNoise"); tx.inputs["Scale"].default_value = bmp[1]; tx.inputs["Detail"].default_value = 5; L.new(co, tx.inputs["Vector"])
-        bump = new("Bump"); bump.inputs["Strength"].default_value = bmp[0]; bump.inputs["Distance"].default_value = .06; L.new(tx.outputs[0], bump.inputs["Height"]); L.new(bump.outputs[0], P.inputs["Normal"])
-        if name not in ("vcol", "water", "cloud", "snow"):          # gentle colour variation, so nothing looks like flat plastic
+        bump = new("Bump"); bump.inputs["Strength"].default_value = bmp[0]; bump.inputs["Distance"].default_value = .06 if bmp[1] < 30 else .012; L.new(tx.outputs[0], bump.inputs["Height"]); L.new(bump.outputs[0], P.inputs["Normal"])
+        if name not in PAINTED | {"water", "cloud", "snow"}:          # gentle colour variation, so nothing looks like flat plastic
             r = new("ValToRGB"); r.color_ramp.elements[0].color = (*[x * .62 for x in c], 1); r.color_ramp.elements[1].color = (*[min(1, x * 1.25) for x in c], 1)
             r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = .32, .68; L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], P.inputs["Base Color"])
     if name in SOFT:
         P.inputs["Subsurface Weight"].default_value = .35 if name != "leaf" else .1; P.inputs["Subsurface Radius"].default_value = (.12, .06, .04); P.inputs["Subsurface Scale"].default_value = .5
     if name in ("plastic", "ceramic", "screen", "flesh"): P.inputs["Coat Weight"].default_value = .4; P.inputs["Coat Roughness"].default_value = .12
     sh = P.outputs[0]
-    if name == "vcol":
+    if name in PAINTED:
         a = new("Attribute", attribute_name="Col"); L.new(a.outputs["Color"], P.inputs["Base Color"])
     if name in CLEAR:                       # thin clear shell: cheap, and what is inside stays easy to see
         tr = new("BsdfTransparent"); tr.inputs[0].default_value = (*[.55 + .45 * x ** .5 for x in c], 1); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .32
@@ -59,7 +61,7 @@ def material(name, color=None, fillable=False, earth=None):
             L.new(co, tx.inputs["Vector"]); ml = new("Math", operation="MULTIPLY"); ml.inputs[1].default_value = .22; L.new(tm.outputs["Fac"], ml.inputs[0]); L.new(ml.outputs[0], tx.inputs["W"])
             r = new("ValToRGB"); e = r.color_ramp.elements; e[0].position, e[0].color = .34, (.05, .004, .002, 1); e[1].position, e[1].color = .72, (1, .50, .05, 1)
             for p, q in ((.44, (.50, .022, .002, 1)), (.56, (1, .13, .006, 1))): k = e.new(p); k.color = q
-            L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], em.inputs["Color"]); em.inputs["Strength"].default_value = 1.5 if name == "lava" else 2.2
+            L.new(tx.outputs[0], r.inputs[0]); L.new(r.outputs[0], em.inputs["Color"]); em.inputs["Strength"].default_value = 1.5 if name == "lava" else 1.15
         sh = em.outputs[0]
     if name == "earth": sh = _earth(new, L, P, earth, prop)
     # change of colour (magma cooling, leaves turning)
@@ -69,7 +71,9 @@ def material(name, color=None, fillable=False, earth=None):
     if bump: L.new(bump.outputs[0], tp.inputs["Normal"])
     mx = new("MixShader"); L.new(tf.outputs["Fac"], mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(tp.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
     # glow on top
-    oi = new("ObjectInfo"); em = new("Emission"); em.inputs["Strength"].default_value = 1.6; L.new(oi.outputs["Color"], em.inputs["Color"]); al = oi.outputs["Alpha"]
+    oi = new("ObjectInfo"); em = new("Emission"); em.inputs["Strength"].default_value = 1.6; L.new(oi.outputs["Color"], em.inputs["Color"])
+    lw = new("LayerWeight"); lw.inputs[0].default_value = .5; mr = new("MapRange"); mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = .38, 1.0; L.new(lw.outputs["Facing"], mr.inputs[0]); ml = new("Math", operation="MULTIPLY"); ml.use_clamp = True      # strongest at the edges, so the shape stays readable
+    L.new(oi.outputs["Alpha"], ml.inputs[0]); L.new(mr.outputs[0], ml.inputs[1]); al = ml.outputs[0]
     mx = new("MixShader"); L.new(al, mx.inputs[0]); L.new(sh, mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2]); sh = mx.outputs[0]
     if fillable:
         a, fl = new("Attribute", attribute_name="s"), prop("fill"); lt = new("Math", operation="LESS_THAN"); L.new(a.outputs["Fac"], lt.inputs[0]); L.new(fl.outputs["Fac"], lt.inputs[1])

@@ -29,7 +29,7 @@ def captions(beats):
         for i, t in enumerate(T):
             cur.append(i); L = sum(len(T[j][0]) + 1 for j in cur); stop = re.search(r"[.,!?;:…]$", t[0]); gap = T[i + 1][1] - t[2] if i + 1 < len(T) else 9
             nxt = len(T[i + 1][0]) if i + 1 < len(T) else 0; left = len(T) - 1 - i
-            if left == 0 or (stop and len(cur) >= 2 and left > 1) or (stop and re.search(r"[.!?…]$", t[0])) or (gap > .28 and len(cur) >= 2 and left > 1) or L + nxt > 34 or (L > 20 and left > 2 and re.match(r"^(a|an|the|and|of|in|to|from|with|that|is|are|as|into|through|because|before)$", norm(T[i + 1][0])) and not re.match(r"^(a|an|the|of|to)$", norm(t[0]))): grp.append(cur); cur = []
+            if left == 0 or (stop and len(cur) >= 2 and left > 1) or (stop and re.search(r"[.!?…]$", t[0])) or (gap > .28 and len(cur) >= 2 and left > 1) or L + nxt > (41 if left == 1 else 34) or (L > 20 and left > 2 and re.match(r"^(a|an|the|and|of|in|to|from|with|that|is|are|as|into|through|because|before)$", norm(T[i + 1][0])) and not re.match(r"^(a|an|the|of|to)$", norm(t[0]))): grp.append(cur); cur = []
         for g in grp: out.append(dict(t0=T[g[0]][1], t1=T[g[-1]][2], words=[(T[j][0], key[j]) for j in g]))
     for a, c in zip(out, out[1:]): a["t1"] = c["t0"] if c["t0"] - a["t1"] < .7 else a["t1"] + .35
     if out: out[-1]["t1"] += 1.2; out[0]["t0"] = 0

@@ -12,7 +12,8 @@ def mat4(at=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
 
 
 class Part:
-    def __init__(self, name, mesh, material, color=None, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0, fill=None, hidden=False, nofit=False, dynamic=None):
+    def __init__(self, name, mesh, material, color=None, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0, fill=None, hidden=False, nofit=False, dynamic=None, pose=None):
+        self.pose = pose                      # level (0..1) -> extra (move, turn, scale), for ready-made movements
         self.name, self.mesh, self.material, self.color = name, mesh, material, color
         self.at, self.rot, self.scale = vec(at), vec(rot), vec(scale, (1, 1, 1))
         self.fill, self.hidden, self.nofit, self.dynamic = fill, hidden, nofit, dynamic
@@ -51,6 +52,8 @@ def shape_mesh(p, seed=0):
         m = S.revolve(prof, 80, arc); m["v"][:, 1] *= sz[1] / sz[0] if k != "lathe" else 1
         if k in ("cylinder", "disc", "disk", "cone") and not p.get("base"): m["v"][:, 2] -= H / 2
         return m
+    if k in ("prism", "hexagon"):
+        n = 6 if k == "hexagon" else int(np.clip(num(p.get("sides"), 6), 3, 12)); m = S.extrude([(math.cos(S.TAU * i / n + math.pi / n) * sz[0] / 2, math.sin(S.TAU * i / n + math.pi / n) * sz[1] / 2) for i in range(n)], sz[2], num(p.get("round"), .02)); m["v"] = m["v"][:, [0, 2, 1]]; m["f"] = [f[:, ::-1] for f in m["f"]]; m["s"] = S.height_s(m["v"]); return m
     if k in ("ring", "torus"):
         R = r or sz[0] / 2; w = num(p.get("wire"), R * .15); a = np.linspace(0, S.TAU, 97); return S.tube(np.c_[R * np.cos(a), R * np.sin(a), 0 * a], w, seg=18, smooth_path=False)
     if k in ("tube", "rod", "pipe", "wire", "arrow"):
@@ -74,7 +77,7 @@ def shape_mesh(p, seed=0):
     return S.ellipsoid(sz)
 
 
-def repeat_spots(rp, seed):
+def repeat_spots(rp, seed, at=(0, 0, 0)):
     """'repeat' puts copies of a part on a ring, a grid or at random. Returns [(offset, turn about z, scale)]."""
     if not isinstance(rp, dict): return [((0, 0, 0), 0, 1)]
     if "ring" in rp:
@@ -82,7 +85,8 @@ def repeat_spots(rp, seed):
         return [((r * math.cos(math.radians(a0) + S.TAU * i / n), r * math.sin(math.radians(a0) + S.TAU * i / n), 0), 360 * i / n + a0, 1) for i in range(n)]
     if "grid" in rp:
         g = [int(np.clip(q, 1, 24)) for q in vec(rp["grid"], (3, 3, 1)) + (0, 0, 0)]; g = [max(1, q) for q in g]; gap = vec(rp.get("gap", 1), (1, 1, 1)); j = num(rp.get("jitter"), 0); R = np.random.default_rng(seed)
-        out = [(tuple((np.array([x, y, z]) - (np.array(g) - 1) / 2) * gap + R.uniform(-1, 1, 3) * j * gap), 0, 1) for x in range(g[0]) for y in range(g[1]) for z in range(g[2])]
+        a = np.abs(vec(at)); c0 = np.where(a < np.abs(gap) / 2, (np.array(g) - 1) / 2, 0)       # placed at the middle = grown both ways, placed at a corner = grown from there
+        out = [(tuple((np.array([x, y, z]) - c0) * gap + R.uniform(-1, 1, 3) * j * gap), 0, 1) for x in range(g[0]) for y in range(g[1]) for z in range(g[2])]
         return out[:400]
     if "scatter" in rp:
         n = int(np.clip(num(rp["scatter"], 10), 1, 300)); b = vec(rp.get("box", 1), (1, 1, 1)); R = np.random.default_rng(seed)
@@ -104,11 +108,12 @@ def generic(o, seed):
         if p is o: at, r, sc = np.zeros(3), np.zeros(3), 1
         if rp:
             ms = []
-            for off, turn, k in repeat_spots(rp, seed + 31 * i):
+            for off, turn, k in repeat_spots(rp, seed + 31 * i, at):
                 q = copy.copy(m); M = mat4(off, (0, 0, turn), k) @ mat4((0, 0, 0), r, sc); q["v"] = m["v"] @ M[:3, :3].T + M[:3, 3]; ms.append(q)
             m, r, sc = merge(ms), (0, 0, 0), 1
         f = p.get("fill"); f = None if f in (None, False) else (1.0 if f is True else num(f, 1))
-        parts.append(Part(name, m, str(p.get("material", "plastic")).lower(), p.get("color"), at, r, sc, f, bool(p.get("hidden"))))
+        parts.append(Part(name, m, str(p.get("material", "plastic")).lower(), p.get("color"), at + .0011 * (i % 9) * np.array((.6, -1, .8)),     # never two faces in exactly one plane
+                          r, sc, f, bool(p.get("hidden"))))
     return parts, {}
 
 
@@ -181,6 +186,11 @@ def k_earth(o, seed):
 
 
 KINDS = {"block": k_block, "volcano": k_volcano, "slab": k_slab, "earth": k_earth}
+
+
+def maker(kind):
+    from library import LIB
+    k = str(kind or "").lower().strip(); return KINDS.get(k) or LIB.get(k) or generic
 
 
 # ------------------------------------------------------------------ effects
@@ -288,7 +298,7 @@ def field_lines(r=.9, n=12, up=1.0):
 
 
 # ------------------------------------------------------------------ the whole story
-DUR = {"move": 1.0, "turn": 1.0, "scale": .8, "glow": .6, "color": .9, "fill": 1.4, "open": 1.1, "close": 1.0, "slide": None, "explode": .9, "shake": None, "pulse": None, "spin": None}
+DUR = {"move": 1.0, "turn": 1.0, "scale": .8, "glow": .6, "color": .9, "fill": 1.4, "open": 1.1, "close": 1.0, "slide": None, "explode": .9, "shake": None, "pulse": None, "spin": None, "set": 1.2}
 
 
 class Model:
@@ -297,7 +307,7 @@ class Model:
         self.notes = []; self.total = total; self.beats = time_beats([dict(b) for b in plan["beats"] if isinstance(b, dict)], words, total); self.ch = Channels(); self.fx = []; self.objs = {}; self.spins = {}; self.shakes = []; self.pulses = []
         for i, o in enumerate(plan.get("objects", [])):
             if not isinstance(o, dict) or not o.get("id"): self.notes.append(f"object {i} has no id"); continue
-            try: parts, an = KINDS.get(str(o.get("kind", "")).lower(), generic)(o, 7 * i + 1)
+            try: parts, an = maker(o.get("kind"))(o, 7 * i + 1)
             except Exception as e: self.notes.append(f"object {o['id']}: {type(e).__name__} {e}"); continue
             if parts: self.objs[str(o["id"])] = Obj(str(o["id"]), parts, o.get("at", (0, 0, 0)), o.get("rot", (0, 0, 0)), o.get("scale", 1), an)
         self._visibility(plan); self._actions(); self._camera()
@@ -319,6 +329,11 @@ class Model:
                 if x in self.objs and x not in sh: seen.discard(x); self.ch.add(x, "vis", b["t0"], .45, 0.0, "in")
             b["stage"] = set(seen)
 
+    def part_of(self, o, name):
+        """A part by its name; 'muscle' finds 'muscles', 'lens cap' finds 'lens', 'leaf' does not find 'leaves'."""
+        k = lambda w: str(w).lower().replace("_", " ").rstrip("s"); a = k(name)
+        return next((p for p in o.parts if k(p.name) == a), None) or next((p for p in o.parts if a and (k(p.name).startswith(a) or a.startswith(k(p.name)))), None)
+
     def frame_of(self, oid): return (lambda t, o=self.objs[oid]: self.obj_mat(o, t)) if oid in self.objs else None
 
     def point(self, ref, t):
@@ -328,7 +343,7 @@ class Model:
         if not o: self.notes.append(f"unknown place {ref}"); return np.zeros(3)
         M = self.obj_mat(o, t)
         if len(a) > 1 and a[1] in o.anchors and a[1] != "path": return M[:3, :3] @ np.array(o.anchors[a[1]]) + M[:3, 3]
-        P = [p for p in o.parts if (p.name == a[1] if len(a) > 1 else not p.nofit)] or o.parts; q = self.box([p for p in P], o, t, False); return (q.min(0) + q.max(0)) / 2
+        hit = self.part_of(o, a[1]) if len(a) > 1 else None; P = [hit] if hit else [p for p in o.parts if not p.nofit] or o.parts; q = self.box([p for p in P], o, t, False); return (q.min(0) + q.max(0)) / 2
 
     # -------- what happens
     def _actions(self):
@@ -347,12 +362,18 @@ class Model:
         if bad: self.notes.append(f"beat {i} {k}: unknown {bad}"); ids = [x for x in ids if x not in bad]
         e = a.get("ease") if a.get("ease") in EASE else "smooth"
         for x in ids:
-            o = self.objs[x.split(".")[0]]; pt = next((p for p in o.parts if "." in x and p.name == x.split(".")[1]), None)
-            if "." in x and pt is None and k not in ("glow",): self.notes.append(f"beat {i} {k}: no part {x}"); continue
+            o = self.objs[x.split(".")[0]]; pt = self.part_of(o, x.split(".")[1]) if "." in x else None
+            if pt: x = f"{o.id}.{pt.name}"
+            elif "." in x and x.split(".")[1] in o.anchors and k in ("pulse", "shake"): x = o.id
+            if "." in x and pt is None: self.notes.append(f"beat {i} {k}: no part {x}"); continue
             base = pt or o
             if k == "move":
                 v = vec(a["to"]) if a.get("to") is not None and not isinstance(a.get("to"), str) else (self.point(a["to"], t) if a.get("to") else ch.get(x, "at", base.at, t + 99) + vec(a.get("by"))); ch.add(x, "at", t, d, v, e)
-            elif k == "turn": ch.add(x, "rot", t, d, vec(a["to"]) if a.get("to") is not None else ch.get(x, "rot", base.rot, t + 99) + vec(a.get("by")), e)
+            elif k == "turn":
+                for q in ("to", "by"):       # one number means: turn on the spot
+                    if isinstance(a.get(q), (int, float)) or (isinstance(a.get(q), list) and len(a[q]) == 1): a = {**a, q: [0, 0, num(a[q][0] if isinstance(a[q], list) else a[q])]}
+                if pt and pt.pose: ch.add(x, "level", t, d, 1.0, e); continue      # a hair can only stand up
+                ch.add(x, "rot", t, d, vec(a["to"]) if a.get("to") is not None else ch.get(x, "rot", base.rot, t + 99) + vec(a.get("by")), e)
             elif k == "scale": ch.add(x, "scale", t, d, base.scale * vec(a.get("to", 1), (1, 1, 1)), e)
             elif k == "spin": self.spins.setdefault(x, []).append((t, end, vec(a.get("axis", (0, 0, 1)), (0, 0, 1)), num(a.get("speed"), 40)))
             elif k == "glow": ch.add(x, "glow", t, d, np.r_[color or (1, .55, .12), np.clip(num(a.get("amount"), .7), 0, 1)], e)
@@ -363,6 +384,7 @@ class Model:
                 if a.get("from") is not None: ch.add(x, "fill", t - .02, .01, num(a["from"]))
                 ch.add(x, "fill", t, d, num(a.get("to"), 1), e)
             elif k == "slide": ch.add(x, "slide", t, max(d, end - t), ch.get(x, "slide", 0.0, t + 99) + num(a.get("by"), 1), "linear" if e == "smooth" else e)
+            elif k == "set": ch.add(x, "level", t, d, num(a.get("to"), 0), e)
             elif k in ("open", "close"): ch.add(o.id, "open", t, d, 1.0 if k == "open" else 0.0, "smooth")
             elif k == "explode": ch.add(o.id, "explode", t, d, num(a.get("by"), .6), e)
             elif k == "shake": self.shakes.append((o.id, t, t + (num(a.get("secs"), 0) or 1.2), num(a.get("amount"), 1)))
@@ -377,7 +399,7 @@ class Model:
     def obj_mat(self, o, t):
         at = self.ch.get(o.id, "at", o.at, t); r = self.ch.get(o.id, "rot", o.rot, t); v = float(self.ch.get(o.id, "vis", 0.0, t)); s = self.ch.get(o.id, "scale", o.scale, t) * max(0, v)
         for x, a, b, am in self.shakes:
-            if x == o.id and a <= t <= b: q = am * .022 * min(1, (t - a) * 4) * min(1, (b - t) * 4); at = at + q * np.array([math.sin(t * 61), math.sin(t * 47 + 1), math.sin(t * 73 + 2)])
+            if x == o.id and a <= t <= b: q = am * .026 * min(1, (t - a) * 4) * min(1, (b - t) * 4); at = at + q * np.array([math.sin(t * 34), math.sin(t * 27 + 1), .7 * math.sin(t * 41 + 2)]); r = r + am * 2.2 * min(1, (t - a) * 4) * min(1, (b - t) * 4) * np.array([0, .4 * math.sin(t * 29), math.sin(t * 34)])
         return mat4(at, self._spin(o.id, r, t), s * self._pulse(o.id, t))
 
     def _spin(self, x, r, t):
@@ -393,12 +415,14 @@ class Model:
 
     def part_mat(self, o, p, t, M=None):
         M = self.obj_mat(o, t) if M is None else M; n = f"{o.id}.{p.name}"; at = self.ch.get(n, "at", p.at, t); sc = self.ch.get(n, "scale", p.scale, t); v = float(self.ch.get(n, "vis", 0.0 if p.hidden else 1.0, t))
+        extra = I4
+        if p.pose: d, r, k = p.pose(float(self.ch.get(n, "level", self.ch.get(o.id, "level", 0.0, t), t))); extra = mat4(d, r, k)
         ex = float(self.ch.get(o.id, "explode", 0.0, t))
         if ex: at = at + p.at * ex
         if p.name == "front":
             q = float(self.ch.get(o.id, "open", 0.0, t))
             if q > 0: at = at + np.array([.0, -2.2 * q, -5.5 * q * q]); v *= float(np.clip((1 - q) * 3, 0, 1))
-        return M @ mat4(at, self._spin(n, self.ch.get(n, "rot", p.rot, t), t), sc * max(0, v) * self._pulse(n, t))
+        return M @ mat4(at) @ extra @ mat4((0, 0, 0), self._spin(n, self.ch.get(n, "rot", p.rot, t), t), sc * max(0, v) * self._pulse(n, t))
 
     def box(self, parts, o, t, full=True):
         M = self.obj_mat(o, t); 
@@ -414,11 +438,12 @@ class Model:
             az, el = ANGLES.get(c.get("angle"), (None, None)); az = num(c["turn"], 0) if c.get("turn") is not None else az; el = num(c["tilt"], 14) if c.get("tilt") is not None else el
             if az is None: az = prev[0] + (24 if i % 2 else -24) if prev else -22
             if el is None: el = 16
+            if el > 45: az = float(np.clip((az + 180) % 360 - 180, -14, 14))         # seen from above, 'up' in the picture has to stay up
             tm = b["t0"] + .75 * (b["t1"] - b["t0"]); P = []
             for x in on:
                 x = str(x); o = self.objs[x.split(".")[0]]; q = x.split(".")[1] if "." in x else None
                 if q and q in o.anchors: p = self.point(x, tm); r = num(c.get("size"), .8); P.append(p + r * np.array([[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]))
-                else: P.append(self.box([p for p in o.parts if (p.name == q if q else not p.nofit)] or o.parts, o, tm))
+                else: hit = self.part_of(o, q) if q else None; P.append(self.box([hit] if hit else [p for p in o.parts if not p.nofit and not (p.hidden and not self.ch.has(f"{o.id}.{p.name}", "vis"))] or o.parts, o, tm))
             if c.get("room"): r = vec(c["room"]); P = [np.concatenate(P)]; P.append(P[0] + r)       # leave space, for example above a vent
             ctr, dist = fit(np.concatenate(P), az, el, num(c.get("zoom"), 1) or 1); D = b["t1"] - b["t0"]
             self.cam.add(b["t0"], b["t1"], ctr, dist, az, np.clip(el, -30, 85), c.get("move"), float(np.clip(num(c.get("glide"), 0) or min(1.5, .55 * D + .3), .3, 3))); prev = (az, el)
