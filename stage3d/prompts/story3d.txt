@@ -27,7 +27,7 @@ Ready models (size at scale 1; places can be used as "id.place"; parts can be an
 - motor: seen along its shaft, radius 1.5 (parts north, south, rotor, coil, housing, brushes). Spin on "id.rotor" turns rotor, coil and shaft.
 - gears (parts big, small; spin axis [0,1,0]; the small one turns twice as fast the other way), laptop (parts display, lines, keys, lid; 2.5 wide), satellite (x ±2.6, place dish), tower (antenna mast, z 0..3.5, place antenna)
 - magnet (places n, s; "shape":"horseshoe"), bulb (part filament), battery (part level can fill), house (place chimney)
-Anything else you BUILD from parts: {"id":"phone","parts":[{part},{part}...],"at":..}. Take care: 4 to 14 parts with believable proportions, details and materials make it look real. Never use a plain ball or box for something people know.
+Anything else you BUILD from parts: {"id":"kettle","parts":[{part},{part}...],"at":..}. Take care: 4 to 14 parts with believable proportions, details and materials make it look real. Never use a plain ball or box for something people know.
 A part: {"name":"lid","shape":"...","at":[..],"rot":[..],"material":"...","color":"#hex"} with one of these shapes:
  ball "size":[x,y,z] | box "size","round":0.05 | cylinder / cone / capsule / dome "size":[dx,dy,h] | prism "sides":6,"size":[dx,dy,h] | bowl | ring "r","wire" | tube "path":[[x,y,z],...],"r","r2" (end radius) | arrow "path","r" | coil "r_in","r","turns","wire","h" | plate: flat cut-out facing the viewer "outline":[[x,z],...],"depth","smooth":true | lathe: turned shape "profile":[[radius,z],...] from bottom to top (bottles, cups, bells) | blob: soft body "balls":[{"at","size"}],"rods":[{"from","to","r","r2"}],"melt":0.1 (animals, organs, dough) | lump "size" (rock, bush, smoke puff)
  Extra on any part: "cut":120 (degrees sliced out of a round shape, to see inside), "repeat":{"ring":12,"r":1} or {"grid":[4,1,3],"gap":0.5} (the first copy is at "at", the others go right, back and up) or {"scatter":30,"box":[2,1,1]}, "fill":0.0 (starts empty, action fill raises it), "hidden":true.
@@ -54,7 +54,7 @@ RULES
 - 3 to 6 sets for the whole story, not a new one in every beat. Stay with one good model and go deeper into it.
 - First beat: the most striking picture, moving at once. Last beat: back to that picture.
 - What stands upright in real life (a honeycomb, a wall, a screen, a page) stands upright here too, facing the viewer.
-- 6 to 25 objects. Get sizes and positions right; the program will not correct ugly choices.
+- 2 to 25 objects. Get sizes and positions right; the program will not correct ugly choices.
 
 EXAMPLE (part of a plan about a magnet and iron filings)
 {"objects":[{"id":"magnet","kind":"magnet","at":[0,0,0]},{"id":"nail","parts":[{"name":"shaft","shape":"cylinder","size":[0.14,0.14,1.5],"material":"steel"},{"name":"head","shape":"cylinder","size":[0.4,0.4,0.08],"at":[0,0,0.78],"material":"steel"},{"name":"tip","shape":"cone","size":[0.14,0.14,0.25],"at":[0,0,-0.87],"rot":[180,0,0],"material":"steel"}],"at":[0,0,2.6]}],
