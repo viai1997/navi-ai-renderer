@@ -54,7 +54,62 @@ def _clamp(v, a, b):
     return max(a, min(b, v))
 
 
-def compile_story(plan, voice=None, music=None, seconds=50):
+def visible_spans(objs, beats):
+    """[(from, to), ...] per object for a video without a host. An object may leave and come back, an object an
+    effect points at is on screen for that beat, and a beat never hides the last picture."""
+    ids, on, seen, shown = list(objs), set(), set(), []
+    listed = {x for b in beats for x in b.get("show", [])}
+    refs = [{x for x in [b.get("focus")] + [e.get(k) for e in b.get("effects", []) for k in ("at", "from", "to")]
+             + [y for e in b.get("effects", []) for k in ("options", "nodes", "path") for y in e.get(k, [])] if x in objs}
+            for b in beats]
+    on |= {o for o in ids if o not in listed and not any(o in r for r in refs)}   # never mentioned: scenery
+    for b, r in zip(beats, refs):
+        new = {o for o in b.get("show", []) if o in objs} | (r - seen)
+        left = (on - set(b.get("hide", []))) | new
+        on = left or on
+        seen |= on
+        shown.append(on | r)
+    if shown and not shown[0]:
+        shown[0] = next((v for v in shown if v), set())
+    spans = {}
+    for o in ids:
+        runs = []
+        for i, v in enumerate(shown):
+            if o in v:
+                if runs and runs[-1][1] == i - 1: runs[-1][1] = i
+                else: runs.append([i, i])
+        spans[o] = runs
+    return spans
+
+
+def frame_all(objs):
+    """Camera that fills the stage with these objects (labels and effects need some room around them)."""
+    if not objs:
+        return CX0, CY0, Z0
+    x0 = min(o["x"] - o.get("size", 150) / 2 for o in objs) - 70; x1 = max(o["x"] + o.get("size", 150) / 2 for o in objs) + 70
+    y0 = min(o["y"] - o.get("size", 150) / 2 for o in objs) - 130; y1 = max(o["y"] + o.get("size", 150) / 2 for o in objs) + 60
+    z = min(SW / (x1 - x0), (SH - 260) / (y1 - y0), 1.9)
+    if z < Z0:
+        return CX0, CY0, Z0
+    return (x0 + x1) / 2, (y0 + y1) / 2 - 60 / z, z      # a little low: the title sits at the top
+
+
+def spread_labels(props, cam):
+    """Labels go on top of everything else, and move up when they would cover an earlier label."""
+    z, boxes = cam[2], []
+    for p in props:
+        if p["type"] != "label":
+            continue
+        w, h, x, y = (22 * len(p["text"]) + 50) / z, 76 / z, p["x"], p["y"]
+        for _ in range(8):
+            hit = next((q for q in boxes if abs(q[0] - x) < (q[2] + w) / 2 and abs(q[1] - y) < h), None)
+            if not hit: break
+            y = hit[1] - h
+        p["y"] = y; boxes.append((x, y, w))
+    return [p for p in props if p["type"] != "label"] + [p for p in props if p["type"] == "label"]
+
+
+def compile_story(plan, voice=None, music=None, seconds=50, host="jinny"):
     env = ENV.get(plan.get("env", "sunny"), ENV["sunny"])
     objs = {o["id"]: dict(o) for o in plan.get("objects", [])}
     beats_in = plan["beats"]
@@ -86,6 +141,11 @@ def compile_story(plan, voice=None, music=None, seconds=50):
         if first[oid] is None:
             first[oid] = 0
 
+    solo = host == "none"        # no host to fill the wait: pictures, camera and effects start with the beat
+    spans = visible_spans(objs, beats_in) if solo else {o: [[first[o], last[o]]] for o in objs}
+    t_obj, t_cam, t_fx = (0.0, 0.2, 0.2) if solo else (0.32, 0.33, 0.36)
+    on_screen = [[objs[o] for o in objs if any(a <= i <= z for a, z in spans[o])] for i in range(nb)]
+
     # draw order: env background bits, objects (big/far first), ground last-ish
     back = [p for p in env["props"] if p["type"] in ("stars", "bubbles_bg", "trees", "body_bg", "snowfall")]
     ground = [p for p in env["props"] if p["type"] in ("hills", "sea", "floor", "soil", "snow_ground", "dunes")]
@@ -94,12 +154,15 @@ def compile_story(plan, voice=None, music=None, seconds=50):
         G.append(dict(type="rain", box=plan.get("rain_box", [CANVAS_W * 0.48, CANVAS_W * 0.98, 360, 1150])))
     obj_props, fg_props = [], []
     for oid, o in objs.items():
-        p = obj_prop(o)
-        p.update({"from": first[oid], "to": last[oid], "animate": True, "in": 0.32, "pop": 0.12,
-                  "oid": oid, "kind": o.get("kind", "icon"), "size": o.get("size", 150)})
-        if o.get("kind") == "rainbow":
-            p["prog"] = [[0.32, 0], [0.85, 1]]; p["animate"] = False
-        (fg_props if o.get("front") else obj_props).append(p)
+        for a, z in spans[oid]:
+            p = obj_prop(o)
+            p.update({"from": a, "to": z, "animate": True, "in": t_obj, "pop": min(0.06, 4 / max(4, len(beats_in[a]["text"]))) if solo else 0.12,
+                      "oid": oid, "kind": o.get("kind", "icon"), "size": o.get("size", 150)})
+            if solo and a == 0:      # on screen from the very first frame
+                p.update({"in": 0, "animate": False})
+            if o.get("kind") == "rainbow":
+                p["prog"] = [[t_obj, 0], [0.85, 1]]; p["animate"] = False
+            (fg_props if o.get("front") else obj_props).append(p)
     # rainbows/clouds/sun behind ground; people/icons in front
     behind = [p for p in obj_props if p["type"] in ("rainbow", "cloud", "sun", "planet", "orbit")]
     front = [p for p in obj_props if p not in behind]
@@ -123,7 +186,7 @@ def compile_story(plan, voice=None, music=None, seconds=50):
         elif fo and fo["size"] > 0 and (fo["x"] < -100 or fo["x"] > CANVAS_W + 100 or fo["y"] < -100 or fo["y"] > 1400):
             cam = (fo["x"], fo["y"], 1.0)        # far-away object: pan there at normal zoom
         else:
-            cam = tuple(b.get("cam", (CX0, CY0, Z0)))
+            cam = tuple(b.get("cam") or (frame_all(on_screen[i]) if solo else (CX0, CY0, Z0)))
         # Jinny target (screen space)
         if tag == "whispers" and not fo:
             js = (SW / 2, SH * 0.52, 2.1 * JK)
@@ -142,7 +205,13 @@ def compile_story(plan, voice=None, music=None, seconds=50):
             else:
                 js = (SW / 2 + (420 if WIDE else 180) * side, SH * 0.52, 0.9 * JK)
                 side = -side
-        cam_keys = [[0, *prev_cam], [0.33, *cam], [1, cam[0] + 6 / cam[2], cam[1], cam[2] * 1.02]]
+        if solo:     # arrive in about 0.8 s (speech is near 15 characters a second); a far jump or an all-new scene is a cut
+            t_cam = min(0.2, 12 / max(12, len(b["text"])))
+            seen = lambda o, c: abs(o["x"] - c[0]) * c[2] < SW * .5 and abs(o["y"] - c[1]) * c[2] < SH * .5
+            same = i == 0 or any(o in on_screen[i - 1] and seen(o, prev_cam) and seen(o, cam) for o in on_screen[i])
+            if not same or math.hypot(cam[0] - prev_cam[0], cam[1] - prev_cam[1]) * min(cam[2], prev_cam[2]) > SH * 0.8:
+                prev_cam = (cam[0], cam[1], cam[2] * 0.94)
+        cam_keys = [[0, *prev_cam], [t_cam, *cam], [1, cam[0] + 6 / cam[2], cam[1], cam[2] * 1.02]]
         js_keys = [[0, *prev_js], [0.3, *js], [1, js[0] + 8, js[1] - 6, js[2]]]
         if i == 0:
             cam_keys = [[0, *cam], [1, cam[0], cam[1], cam[2] * 1.02]]
@@ -151,8 +220,10 @@ def compile_story(plan, voice=None, music=None, seconds=50):
         props = []
         n = max(1, len(effects))
         for k, e in enumerate(effects):
-            t_in = 0.36 + k * (0.5 / n)
+            t_in = t_fx + k * (0.5 / n)
             props += effect_props(e, objs, t_in, view, fo)
+        if solo:
+            props = spread_labels(props, cam)
         ob = dict(tag=tag, text=b["text"], cam=cam_keys, jinny=[[0, CX0, CY0, 1.0]], jinny_s=js_keys, props=props)
         if b.get("gesture"):
             ob["gesture"] = b["gesture"]

@@ -151,7 +151,7 @@ def main(spec_path, out_path):
         dump_3d(spec, beats, gprops, nframes, lead, beat_at)
         return
     bg3d = spec.get("bg3d")  # pass 2: Blender frames replace the sky and the 3D objects
-    prev_scr = None
+    prev_scr = prev_cam = None
     trail = []
     for fno in range(nframes):
         tt = fno / FPS
@@ -205,7 +205,12 @@ def main(spec_path, out_path):
         vy = 0.0 if prev_scr is None else (sy - prev_scr[1])
         speed = math.hypot(vx, vy) / max(0.3, scale)
         prev_scr = (sx, sy)
-        if speed > 9 and "wh" + str(bi) not in fired:
+        moved = speed > 9
+        if host == "none":   # nobody flies: the whoosh follows the camera instead (screen pixels or zoom per frame)
+            moved = prev_cam is not None and (math.hypot(cx - prev_cam[0], cy - prev_cam[1]) * z > 14
+                                              or abs(math.log(z / prev_cam[2])) > 0.02)
+            prev_cam = (cx, cy, z)
+        if moved and "wh" + str(bi) not in fired:
             fired.add("wh" + str(bi)); sfx_ev.append((tt, "whoosh", 0.5))
         thrust = min(1.0, 0.25 + speed / 30)
         bank = max(-22, min(22, -vx * 0.9 / max(0.4, scale)))
@@ -219,15 +224,16 @@ def main(spec_path, out_path):
         for bk in blinks:
             if 0 <= tt - bk < 0.15: blink = 1 - abs((tt - bk) / 0.075 - 1)
         look = b.get("look", (0.0, 0.0))
-        jl = jin.frame(tt, mouth=float(mouth[fno]), expr=expr, gesture=gest, blink=blink,
-                       tilt=3 * math.sin(tt * 1.3), look=tuple(look))
-        jp = jetpack_layer(tt, thrust, JW, JH, HX, HY)
-        comp = Image.new("RGBA", (JW, JH), (0, 0, 0, 0))
-        comp.alpha_composite(jp); comp.alpha_composite(jl)
         hover = math.sin(tt * 2.6) * 10 * scale
-        cs = comp.resize((max(1, int(JW * scale)), max(1, int(JH * scale))), Image.BILINEAR)
-        if abs(bank) > 0.5:   # rotate after scaling: same picture, far fewer pixels
-            cs = cs.rotate(bank, resample=Image.BICUBIC, center=(HX * scale, (HY + 120) * scale))
+        if host != "none":
+            jl = jin.frame(tt, mouth=float(mouth[fno]), expr=expr, gesture=gest, blink=blink,
+                           tilt=3 * math.sin(tt * 1.3), look=tuple(look))
+            jp = jetpack_layer(tt, thrust, JW, JH, HX, HY)
+            comp = Image.new("RGBA", (JW, JH), (0, 0, 0, 0))
+            comp.alpha_composite(jp); comp.alpha_composite(jl)
+            cs = comp.resize((max(1, int(JW * scale)), max(1, int(JH * scale))), Image.BILINEAR)
+            if abs(bank) > 0.5:   # rotate after scaling: same picture, far fewer pixels
+                cs = cs.rotate(bank, resample=Image.BICUBIC, center=(HX * scale, (HY + 120) * scale))
         # sparkle trail
         trail.append((sx, sy + (178 + 60) * scale + hover, tt, scale))
         trail = [q for q in trail if tt - q[2] < 0.6]
@@ -276,6 +282,24 @@ def main(spec_path, out_path):
         if fno % 120 == 0:
             print(f"frame {fno}/{nframes}", flush=True)
     ff.stdin.close(); ff.wait()
+
+    if spec.get("sound") == "story":    # daily explainer: effects follow the story, the music builds (soundscape.py)
+        import glob, soundscape
+        camera = [t for t, name, _ in sfx_ev if name == "whoosh"]
+        audio = None
+        try:
+            audio = soundscape.build(spec, beats, camera, lead, vdur, total, out_path)
+        except Exception as e:      # never lose the day's video over its sound: use the older mix below
+            print("story sound failed, using the simple mix:", repr(e), flush=True)
+        if audio:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", frames_path, "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                            "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", "-movflags", "+faststart", out_path], check=True)
+            os.remove(frames_path)
+        for f in glob.glob(glob.escape(out_path) + ".*.wav"):
+            os.remove(f)
+        if audio:
+            print("done", out_path)
+            return
 
     sfx_path = out_path + ".sfx.wav"
     sfx.render_track(sorted(sfx_ev), total, sfx_path)

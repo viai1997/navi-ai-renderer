@@ -10,6 +10,11 @@ import base64, json, os, re, subprocess, sys, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+# Look of every daily video: narrator and pictures only. Set here, not taken from the story plan, so that
+# old plans and the fallback plan get it too. The weekly special keeps its own style (render_long.py).
+DAILY = {"host": "none", "header": "NAVI AI FACTS", "outro": "New fact tomorrow!",
+         "sound": "story"}
+
 
 def gdrive_download(file_id, dest):
     if not file_id:
@@ -46,6 +51,29 @@ def fallback_plan(topic, script):
         {"id": "cloud", "kind": "cloud", "x": 820, "y": 340, "size": 260}], "beats": beats}
 
 
+NOT_PICTURES = {"watch", "seal", "ring", "cook", "pick", "link", "judge", "fly", "guard", "label", "key", "ram", "leo",
+                "mate", "bat", "drum", "om", "plus", "minus", "man", "hook", "wedding", "dizzy", "warning", "package"}
+
+
+def daily_fallback(topic, script):
+    """fallback_plan for a video without a host: one big picture per sentence, matched on the words in it."""
+    import askjinny
+    names = askjinny._cnames
+    def picture(text):
+        for w in re.findall(r"[a-z]+", text.lower()):
+            for c in (w, w[:-2] if w.endswith("es") else w, w[:-1] if w.endswith("s") else w):
+                if len(c) > 2 and c in names and c not in NOT_PICTURES:
+                    return c
+    plan = fallback_plan(topic, script)
+    cur, made = picture(topic) or "light bulb", {}
+    for b in plan["beats"]:
+        old, cur = cur, picture(b["text"]) or cur
+        made.setdefault(cur, {"id": "pic " + cur, "kind": "icon", "icon": cur, "x": 540, "y": 760, "size": 430})
+        b.update(show=["pic " + cur], hide=["pic " + old] if old != cur else [])
+    plan["objects"] += list(made.values())
+    return plan
+
+
 def plan_text_matches(plan, script):
     words = lambda s: re.findall(r"[a-z']+", re.sub(r"\[\w+\]", " ", s.lower()))
     a, b = words(" ".join(bt.get("text", "") for bt in plan.get("beats", []))), words(script)
@@ -80,9 +108,10 @@ def main():
     except Exception as e:
         print("story invalid:", e); plan = None
     if not plan:
-        plan, used = fallback_plan(topic, script), "fallback"
+        plan, used = daily_fallback(topic, script), "fallback"
     import compiler, flyrender
-    spec = compiler.compile_story(plan, voice=voice, music=music, seconds=50)
+    spec = compiler.compile_story(plan, voice=voice, music=music, seconds=50, host=DAILY["host"])
+    spec.update(DAILY)
     if free:
         ends = json.load(open("voice_beats.json"))["ends"]
         if len(ends) == len(spec["beats"]): spec["beat_ends"] = ends   # exact sync: one clip per beat

@@ -4,6 +4,11 @@ Renders the daily ASK JINNY kids' explainer: Jinny, a jet-pack robot genie, flie
 science happens (into a raindrop, around the Earth…), with real-process animations,
 captions, sound effects, Chutki voice and ElevenLabs music. Output: 1080×1920 MP4, ~50 s.
 
+**Since Dec 26, 2026 the daily videos are NAVI AI FACTS:** narrator and pictures only, no character. `DAILY` in
+`render_job.py` sets this for every daily video, whatever the story plan says. `compiler.py` (`host="none"`) keeps a picture
+on screen in every scene, and `soundscape.py` makes the effects and shapes the music, all synthesised or cut from the
+music track, with no sound files to license. The weekly special and the EXPLAIN tests (`render_long.py`) keep their own style.
+
 ## Daily pipeline (Make.com + this repo)
 
 | Step | Where | Does | Sheet columns |
