@@ -1,7 +1,1 @@
-[
- {
-  "video_id": "TOUCH-TECH",
-  "plan": "stage3d/examples/touchscreen.json",
-  "words": "stage3d/tests/touchscreen-words.json"
- }
-]
+[{"video_id": "WOOD-REAL", "plan": "stage3d/examples/woodpecker.json", "words": "stage3d/tests/woodpecker-words.json"}]

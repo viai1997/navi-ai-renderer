@@ -16,7 +16,7 @@ FAR = Matrix.Translation((0, 900, 0)) @ Matrix.Scale(1e-4, 4)        # parked ou
 class Stage:
     def __init__(self, model, scale=1.0, samples=16):
         bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles")
-        import looks; self.looks = looks; self.m = model; g = self.g = model.g; looks.use(g); sc = self.sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles
+        import looks; self.place = None; self.looks = looks; self.m = model; g = self.g = model.g; looks.use(g); sc = self.sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles
         c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .04; c.adaptive_min_samples = min(8, samples); c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "ACCURATE" if g["sharpen"] else "FAST"; c.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 3; c.transparent_max_bounces = 10; c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = g["blur_glossy"]; c.pixel_filter_type = "BLACKMAN_HARRIS"; c.filter_width = g["filter"]; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.seed = 3
         r = sc.render; r.resolution_x, r.resolution_y, r.resolution_percentage = *g["size"], int(100 * scale * W / g["size"][0]) if scale < 1 else 100; r.film_transparent = True; r.use_persistent_data = True; r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGBA"; r.image_settings.compression = 15
@@ -25,10 +25,17 @@ class Stage:
         img = bpy.data.images.load(os.path.join(HERE, "assets", "earth.png"))
         for o in model.objs.values():
             for p in o.parts:
-                me = self._mesh(p.mesh, f"{o.id}.{p.name}"); me.materials.append(looks.material(p.material, p.color, p.fill is not None, img if p.material == "earth" else None) if p.material != "air" else self._air())
+                me = self._mesh(p.mesh, f"{o.id}.{p.name}"); me.materials.append(looks.material(p.material, p.color, p.fill is not None, img if p.material == "earth" else None, p.tex) if p.material != "air" else self._air())
                 b = self._obj(me); self.objs.append((o, p, b)); b.visible_shadow = not (self.g.get("far_shadows") is False and p.name in ("earth", "globe", "moon", "sun", "clouds", "air", "body", "ball")); q = fur.for_part(o, p, self.g)
                 if q: self.coats[b.name] = self._strands(q)
         for f in model.fx: self._fx(f)
+        import places; w = model.place
+        if w: self._outdoors(places, w)
+
+    def _outdoors(self, places, w):
+        for o in list(self.sc.objects):
+            if o.type == "LIGHT" and o.name.startswith("l"): bpy.data.objects.remove(o)
+        self.place = places.Place(self, *w); self.g["outdoors"] = True; r = self.sc.render; r.film_transparent = False; self.sc.view_settings.view_transform = "AgX"; self.sc.view_settings.look = "AgX - Medium High Contrast"; self.sc.view_settings.exposure = 0
 
     # -------- setting
     def _light(self):
@@ -46,11 +53,12 @@ class Stage:
 
     # -------- numpy -> Blender
     def _mesh(self, m, name="m"):
-        me = bpy.data.meshes.new(name); v = m["v"]; me.vertices.add(len(v)); me.vertices.foreach_set("co", v.astype("f4").ravel()); idx = np.concatenate([f.reshape(-1) for f in m["f"]]); sz = np.concatenate([np.full(len(f), f.shape[1]) for f in m["f"]]); me.loops.add(len(idx)); me.loops.foreach_set("vertex_index", idx.astype("i4")); me.polygons.add(len(sz)); me.polygons.foreach_set("loop_start", np.r_[0, np.cumsum(sz)[:-1]].astype("i4")); me.update(calc_edges=True); me.validate()
+        me = bpy.data.meshes.new(name); v = m["v"]; me.vertices.add(len(v)); me.vertices.foreach_set("co", v.astype("f4").ravel()); idx = np.concatenate([f.reshape(-1) for f in m["f"]]); sz = np.concatenate([np.full(len(f), f.shape[1]) for f in m["f"]]); me.loops.add(len(idx)); me.loops.foreach_set("vertex_index", idx.astype("i4")); me.polygons.add(len(sz)); me.polygons.foreach_set("loop_start", np.r_[0, np.cumsum(sz)[:-1]].astype("i4")); me.update(calc_edges=True); (m.get("cuv") is None and me.validate())
         me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
         if m.get("sharp"): me.set_sharp_from_angle(angle=math.radians(m["sharp"]))
         a = me.attributes.new("s", "FLOAT", "POINT"); a.data.foreach_set("value", np.clip(m["s"], 0, 1).astype("f4"))
         if m.get("col") is not None: a = me.attributes.new("Col", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[m["col"], np.ones(len(v))].astype("f4").ravel())
+        if m.get("cuv") is not None: me.uv_layers.new(name="UVMap").data.foreach_set("uv", m["cuv"].astype("f4").ravel())
         if m.get("uv") is not None:
             u = m["uv"][np.array([l.vertex_index for l in me.loops])].copy()
             for p in me.polygons:
@@ -82,6 +90,13 @@ class Stage:
         else:
             me = self._mesh(f.mesh); me.materials.append(self.looks.material("glow", _srgb(f.color), True)); self.fx.append((f, [self._obj(me) for _ in range(f.n if f.kind == "rings" else 1)], None))
 
+    def _walked(self, o, p, t):
+        """How far the animal has travelled, in its own lengths: the legs keep step with the ground."""
+        c = self.__dict__.setdefault("way", {})
+        if o.id not in c:
+            Q = np.array([self.m.part_mat(o, p, i / FPS) for i in range(int(self.m.total * FPS) + 2)]); s = np.linalg.norm(Q[:, :3, 0], axis=1); d = np.linalg.norm(np.diff(Q[:, :3, 3], axis=0), axis=1); d[(d > .5) | (s[1:] < 1e-6) | (s[:-1] < 1e-6)] = 0; c[o.id] = np.r_[0, np.cumsum(d / np.maximum(s[1:], 1e-6))]
+        return float(np.interp(t * FPS, np.arange(len(c[o.id])), c[o.id]))
+
     # -------- one moment
     def pose(self, t):
         m = self.m; ch = m.ch
@@ -97,6 +112,9 @@ class Stage:
             if p.dynamic and (ch.has(o.id, p.dynamic[0]) or len(p.dynamic) > 2):
                 s = float(ch.get(o.id, p.dynamic[0], p.dynamic[2] if len(p.dynamic) > 2 else 0.0, t)); s = (t, s) if len(p.dynamic) > 2 else (round(s, 4),)
                 if self.__dict__.setdefault("last", {}).get(n) != s: self.last[n] = s; q = p.dynamic[1](*s); b.data.vertices.foreach_set("co", q["v"].astype("f4").ravel()); b.data.attributes["Col"].data.foreach_set("color", np.c_[q["col"], np.ones(len(q["v"]))].astype("f4").ravel()); b.data.update()
+            if p.gait:
+                mode, secs, stride, at = p.gait; w = t / secs if mode == "always" else self._walked(o, p, t) / stride
+                if self.__dict__.setdefault("last", {}).get(n) != round(w, 4): self.last[n] = round(w, 4); b.data.vertices.foreach_set("co", at(w).astype("f4").ravel()); b.data.update()
             b.update_tag()
         for f, os_, li in self.fx:
             on = f.on(t)
@@ -121,7 +139,7 @@ class Stage:
                     o.matrix_world = FAR
                     if q: o.matrix_world = Matrix(q[0].tolist()); o["fill"] = 1.1; o.update_tag()
             else: M, fl, lf = f.state(t); os_[0].hide_render = bool(lf < .02); os_[0].matrix_world = Matrix(M.tolist()); os_[0]["fill"] = fl * (lf if lf < 1 and t > f.t1 else 1); os_[0].update_tag()
-        c, d, az, el = m.cam.at(t); fw, r, u = look(az, el); p = c + fw * d; self.cam.matrix_world = Matrix(np.r_[np.c_[r, u, fw, p], [[0, 0, 0, 1]]].tolist())
+        c, d, az, el = m.cam.at(t); fw, r, u = look(az, el); p = c + fw * d; self.place and self.place.lens(d); self.cam.matrix_world = Matrix(np.r_[np.c_[r, u, fw, p], [[0, 0, 0, 1]]].tolist())
 
     def shoot(self, t, path):
         self.pose(t); self.sc.render.filepath = os.path.abspath(path); bpy.ops.render.render(write_still=True)

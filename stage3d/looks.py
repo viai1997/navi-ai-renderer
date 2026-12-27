@@ -15,8 +15,8 @@ LOOKS = {
     "fur": ("#c78442", 0, .95, (.9, 34)), "feather": ("#e8e2d6", 0, .8, (.4, 30)), "scale": ("#4f8fae", .25, .35, (.2, 40)), "food": ("#e0a050", 0, .5, (.3, 12)),
     "snow": ("#eef4ff", 0, .7, (.2, 12)), "cloud": ("#eef2f8", 0, 1, (.2, 3)), "smoke": ("#6d6a6c", 0, 1, None),
     "ice": ("#a9dcf5", 0, .12, (.12, 6)), "glass": ("#bfe4f2", 0, .03, None), "water": ("#2f9fe0", 0, .05, (.12, 3)), "jelly": ("#f08aa0", 0, .15, None), "clear": ("#cfe8f2", 0, .03, None), "hand": ("#c08a63", 0, .5, None),
-    "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "earth": ("#2f7de1", 0, .5, None),
-    "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None), "lit": ("#808080", 0, .25, None), "holo": ("#37d6ff", 0, .3, None),
+    "glow": ("#ffd23f", 0, .5, None), "lava": ("#ff6a1a", 0, .7, None), "sun": ("#ffb02e", 0, .7, None), "vcol": ("#808080", 0, .86, (.55, 9)), "scan": ("#808080", 0, .7, None), "earth": ("#2f7de1", 0, .5, None),
+    "horn": ("#2c2a2b", 0, .34, (.10, 26)), "tendon": ("#e79a86", 0, .38, (.10, 22)), "vfur": ("#808080", 0, .9, (.35, 60)), "vsoft": ("#808080", 0, .42, None), "sea": ("#808080", 0, .10, None), "lit": ("#808080", 0, .25, None), "holo": ("#37d6ff", 0, .3, None),
 }
 PAINTED = {"vcol", "vfur", "vsoft", "sea", "lit"}       # colour comes from the model itself
 CLEAR = {"glass", "water", "ice", "jelly", "clear"}
@@ -31,11 +31,11 @@ def use(g): G.clear(); G.update(g); LOOKS.update(g.get("looks", {})); _cache.cle
 EDGED = {"clear", "glass", "dark", "plastic", "steel", "iron", "ceramic", "rubber", "screen", "copper", "gold", "paper"}
 
 
-def material(name, color=None, fillable=False, earth=None):
+def material(name, color=None, fillable=False, earth=None, tex=None):
     """Every material understands four object properties that the story can animate:
     object colour rgb+a = glow colour and amount, 'tint' (r,g,b) + 'tintf' = change of colour, 'fill' = how much is there."""
     name = name if name in LOOKS else "plastic"
-    c = rgb(color) if color is not None else rgb(LOOKS[name][0]); key = (name, tuple(round(x, 4) for x in c), fillable)
+    c = rgb(color) if color is not None else rgb(LOOKS[name][0]); key = (name, tuple(round(x, 4) for x in c), fillable) + ((tex[0],) if tex else ())
     if key in _cache: return _cache[key]
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links
     out, P = N["Material Output"], N["Principled BSDF"]; _, metal, rough, bmp = LOOKS[name]
@@ -56,6 +56,10 @@ def material(name, color=None, fillable=False, earth=None):
     if name in PAINTED:
         a = new("Attribute", attribute_name="Col"); L.new(a.outputs["Color"], P.inputs["Base Color"])
         if name == "lit": L.new(a.outputs["Color"], P.inputs["Emission Color"]); P.inputs["Emission Strength"].default_value = .75        # a picture on a screen shines by itself
+    if tex:                                 # a ready-made animal: its painted coat, a trace of soft sheen
+        im = bpy.data.images.load(tex[0], check_existing=True); uv = new("UVMap"); tx = new("TexImage"); tx.image = im; tx.interpolation = "Cubic"; L.new(uv.outputs[0], tx.inputs[0]); L.new(tx.outputs[0], P.inputs["Base Color"]); P.inputs["Roughness"].default_value = tex[2]; P.inputs["Specular IOR Level"].default_value = .32; P.inputs["Sheen Weight"].default_value = .10 if tex[2] > .6 else 0
+        bw = new("RGBToBW"); L.new(tx.outputs[0], bw.inputs[0]); bump = new("Bump"); bump.inputs["Strength"].default_value = tex[3] if len(tex) > 3 else .28; bump.inputs["Distance"].default_value = .012; L.new(bw.outputs[0], bump.inputs["Height"]); L.new(bump.outputs[0], P.inputs["Normal"])
+        if tex[1]: ta = new("TexImage"); ta.image = bpy.data.images.load(tex[1], check_existing=True); ta.image.colorspace_settings.name = "Non-Color"; L.new(uv.outputs[0], ta.inputs[0]); tr = new("BsdfTransparent"); mx = new("MixShader"); L.new(ta.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(sh, mx.inputs[2]); sh = mx.outputs[0]
     if G.get("edge") and name in ("clear", "glass"): P.inputs["Base Color"].default_value = (*[x * .02 for x in c], 1); P.inputs["Roughness"].default_value = .02      # only reflections, no milky veil
     if name in CLEAR:                       # thin clear shell: cheap, and what is inside stays easy to see
         tr = new("BsdfTransparent"); tr.inputs[0].default_value = (*[.55 + .45 * x ** .5 for x in c], 1); lw = new("LayerWeight"); lw.inputs["Blend"].default_value = .32

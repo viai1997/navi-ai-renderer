@@ -8,6 +8,7 @@ from plan import norm, time_beats, when
 W, H, K, BIG, FPS = 720, 1280, 1.0, 1.0, 24         # K = picture width / 720, BIG = caption size of the genre (see setup)
 WHITE, YELLOW = (246, 248, 252), (255, 214, 84)
 LABEL = {"orange": (255, 140, 74), "red": (255, 98, 88), "blue": (92, 190, 250), "green": (92, 224, 138), "teal": (52, 226, 190), "yellow": (255, 214, 84), "purple": (190, 150, 255), "white": (225, 230, 238)}
+CREDIT = None
 font = lambda n, s: ImageFont.truetype(os.path.join(HERE, "assets", n), s)
 
 
@@ -63,6 +64,12 @@ def label_image(text, col):
     return Image.alpha_composite(Image.merge("RGBA", [Image.new("L", (W, round(50 * K)), v) for v in (2, 5, 12)] + [sh.filter(ImageFilter.GaussianBlur(4 * K))]), im)
 
 
+def credit_image(text):
+    s = 17 * K; f = font("Inter_600SemiBold.ttf", round(s))
+    while f.getlength(text) > 660 * K and s > 9 * K: s -= .5 * K; f = font("Inter_600SemiBold.ttf", round(s))
+    im = Image.new("RGBA", (W, round(40 * K)), (0, 0, 0, 0)); d = ImageDraw.Draw(im); [d.text((W / 2 + a, 20 * K + b), text, font=f, fill=c, anchor="mm") for a, b, c in ((K, K, (0, 0, 0, 170)), (0, 0, (232, 236, 242, 235)))]; return im
+
+
 def faded(im, a, dy=0):
     if a >= 1: return im
     r = im.copy(); r.putalpha(im.getchannel("A").point(lambda v: int(v * max(0, a)))); return r
@@ -87,6 +94,7 @@ def paint(i):
         if t0 - .06 <= t < t1: a = min(1, (t - t0 + .10) / .14); im.paste(faded(q, a), (0, int((250 - 130 + 10 * (1 - a) ** 2) * K)), faded(q, a))
     for t0, t1, q in LABS:
         if t0 <= t < t1: a = min(1, (t - t0) / .3); z = faded(q, a); im.paste(z, (0, round(1066 * K)), z)
+    if CREDIT and t > TOTAL - 4: z = faded(CREDIT, min(1, (t - TOTAL + 4) / .4)); im.paste(z, (0, round(1146 * K)), z)
     d = ImageDraw.Draw(im); q = lambda *v: tuple(round(a * K) for a in v); d.rectangle(q(290, 1131, 430, 1133), fill=(52, 64, 84)); d.rectangle(q(290, 1131, 290 + 140 * min(1, t / TOTAL), 1133), fill=YELLOW)
     return im.tobytes()
 
@@ -126,6 +134,7 @@ def main():
     plan, w = json.load(open(a.plan)), json.load(open(a.words)); total = w["total"]; beats = time_beats([dict(b) for b in plan["beats"]], w["words"], total); n = int(total * FPS); last = a.last or n
     import genres; g = genres.pick(plan); setup(Image.open(os.path.join(a.frames, f"{a.first:05d}.jpg")).width, g["caption"])
     caps = [(c["t0"], c["t1"], cap_image(c)) for c in captions(beats)]; labs = [(b["t0"] + .05, b["t1"] + .05, label_image(b.get("label", ""), LABEL.get(b.get("label_color"), (150, 164, 184)))) for b in beats if b.get("label")]
+    global CREDIT; import real; c = real.credits(plan); CREDIT = credit_image(c) if c else None
     mid = a.out + ".silent.mp4"; ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "21" if W < 1000 else "20", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-movflags", "+faststart", mid], stdin=subprocess.PIPE)
     with mp.get_context("fork").Pool(os.cpu_count(), _init, (caps, labs, total, a.frames)) as pool:
         for b in pool.imap(paint, range(a.first, last), 8): ff.stdin.write(b)
