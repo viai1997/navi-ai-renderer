@@ -1,0 +1,58 @@
+name: Finish a stopped 3D film
+
+# Draws only the missing frames of a stopped test run and joins them with the parts that run already made.
+# stage3d/tests/finish.json: {"run": id of the stopped run, "id": video id, "ref": commit it used, "chunks": ["250 265", ...]}
+on:
+  push:
+    branches: [feature/genre-looks]
+    paths: [stage3d/tests/finish.json]
+
+permissions: {contents: write, actions: read}
+
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    outputs: {j: "${{ steps.l.outputs.j }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: echo "j=$(jq -c . stage3d/tests/finish.json)" >> "$GITHUB_OUTPUT"
+
+  scenes:
+    needs: job
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: {fail-fast: false, max-parallel: 20, matrix: {f: "${{ fromJSON(needs.job.outputs.j).chunks }}"}}
+    env: {F: "${{ matrix.f }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ fromJSON(needs.job.outputs.j).ref }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/pip, key: bpy-5.2.6-py313}
+      - uses: actions/download-artifact@v4
+        with: {name: "prep-${{ fromJSON(needs.job.outputs.j).id }}", path: work, run-id: "${{ fromJSON(needs.job.outputs.j).run }}", github-token: "${{ github.token }}"}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3 > /dev/null
+          pip install --quiet bpy==5.2.6 numpy pillow
+      - run: |
+          cd work && python -W ignore ../stage3d/blend.py plan.json words.json frames $F 1 1.0 > b.log 2>&1 || { tail -30 b.log; exit 1; }
+          tail -2 b.log; A=$(printf %05d ${F% *}); ffmpeg -v error -framerate 24 -start_number ${F% *} -i frames/%05d.jpg -c:v libx264 -preset fast -crf 11 -pix_fmt yuv444p "$A.mkv"
+      - uses: actions/upload-artifact@v4
+        with: {name: "scene-new-${{ strategy.job-index }}", path: "work/*.mkv", retention-days: 3}
+
+  join:
+    needs: [job, scenes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: "scene-*", path: parts, merge-multiple: true, run-id: "${{ fromJSON(needs.job.outputs.j).run }}", github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "scene-new-*", path: parts, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}", I: "${{ fromJSON(needs.job.outputs.j).id }}"}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; ls parts
+          for p in parts/*.mkv; do echo "file '$p'"; done | sort > l.txt; ffmpeg -v error -f concat -safe 0 -i l.txt -c copy "$I-raw.mkv"
+          ffprobe -v error -count_packets -show_entries stream=nb_read_packets,width,height -of csv "$I-raw.mkv"
+          gh release create "test3d-${{ github.run_id }}" "$I-raw.mkv" --repo "${{ github.repository }}" --prerelease --title "test3d-${{ github.run_id }}" --notes "3D look test, silent"
