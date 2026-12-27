@@ -89,7 +89,7 @@ class Place:
             for (pos, c), k in zip(((.0, (.004, .03, .05)), (1, (.75, 1.0, 1.0))), e): k.position = pos; k.color = (*c, 1)
             for pos, c in ((.48, (.010, .13, .22)), (.62, (.02, .24, .36)), (.86, (.10, .52, .66))): k = e.new(pos); k.color = (*c, 1)
             L.new(g.outputs[0], N["Background"].inputs[0]); N["Background"].inputs[1].default_value = 1.2
-        if not self.far: e = N.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(self.view, check_existing=True); mp = N.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value[2] = math.radians(float(self.st.m.plan.get("view", 225) or 0)); L.new(N.new("ShaderNodeTexCoord").outputs["Generated"], mp.inputs["Vector"]); L.new(mp.outputs[0], e.inputs["Vector"]); L.new(e.outputs[0], N["Background"].inputs[0]); N["Background"].inputs[1].default_value = {"forest": 1.9, "sea": 1.25}.get(self.name, 1.0)
+        if not self.far: e = N.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(self.view, check_existing=True); mp = N.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value[2] = math.radians(float(self.st.m.plan.get("view", 225) or 0)); L.new(N.new("ShaderNodeTexCoord").outputs["Generated"], mp.inputs["Vector"]); L.new(mp.outputs[0], e.inputs["Vector"]); L.new(e.outputs[0], N["Background"].inputs[0]); N["Background"].inputs[1].default_value = {"forest": 1.9, "sea": 1.25, "savanna": .85, "snow": .8}.get(self.name, 1.0)
         l = bpy.data.lights.new("sun", "SUN"); l.energy = sun; l.color = (1, .93, .80); l.angle = .012; d = Vector((math.cos(turn) * math.cos(high), math.sin(turn) * math.cos(high), math.sin(high))); o = bpy.data.objects.new("sun", l); o.rotation_euler = d.to_track_quat("Z", "Y").to_euler(); self.sc.collection.objects.link(o); self.sun = d
 
     def ground(self, tex, tile, tint=(1, 1, 1), size=420):
@@ -146,7 +146,7 @@ class Place:
     def savanna(self):
         self.haze = (420, (.86, .76, .58)); self.ground("forest_leaves_02", 2.2, (1.5, 1.05, .62)); big = self.kit("broadleaf-mature-a.glb")[0] if self.far else None
         for x, y in self.scatter(46, 30, 190, 14, .5, .8) if self.far else (): self.add(big, self.at(x, y, self.R.uniform(.35, .62), sink=.2))
-        self.spread(self.tinted("grass_medium_02/grass_medium_02.gltf", (.62, .44, .17)), 9000, 80, 700, 0, (.9, 2.4), lean=.15, start=.8); self.spread(self.kit("rock_moss_set_01/rock_moss_set_01.gltf"), 20, 70, 2, 3, (.3, 1.1), .15, start=5)
+        self.spread(self.tinted("grass_medium_02/grass_medium_02.gltf", (.62, .44, .17)), 9000, 80, 1500, 0, (.9, 2.4), lean=.15, start=.8); self.spread(self.kit("rock_moss_set_01/rock_moss_set_01.gltf"), 20, 70, 2, 3, (.3, 1.1), .15, start=5)
 
     def snow(self):
         self.haze = (300, (.74, .83, .95)); self.ground("forest_leaves_02", 3, (0, 0, 0)); fir = self.kit("fir-mature-a.glb")[0] if self.far else None
@@ -161,14 +161,20 @@ class Place:
         c = self.st.cam.data; c.clip_end = 400 * self.k; c.dof.use_dof = True; c.dof.focus_distance = focus; c.dof.aperture_fstop = c.lens / 1000 / blur; c.dof.aperture_blades = 7
 
 
+def opened(plan):
+    """Blocks of land that the story cuts open must stay; others give way to the real ground."""
+    t = {str(q).split(".")[0] for b in plan.get("beats") or [] if isinstance(b, dict) for a in b.get("do") or [] if isinstance(a, dict) and a.get("type") in ("open", "explode", "fill") for q in (a["id"] if isinstance(a.get("id"), list) else [a.get("id")])}
+    return {str(o.get("id")) for o in plan.get("objects") or [] if isinstance(o, dict) and str(o.get("kind")).lower() == "block" and (o.get("cut") or str(o.get("id")) in t)}
+
+
 def wanted(plan, g):
     """(name, units per metre, ground height) for a plan, or None."""
     import real
     p = str(plan.get("place") or "").lower().strip()
     if g["name"] != "nature" and not p or p in ("studio", "none"): return None
-    best = None
+    best = None; top = " ".join(str(o.get("top")) for o in plan.get("objects") or [] if isinstance(o, dict)); p = p or ("snow" if "snow" in top else "sea" if "seabed" in top else ""); cut = bool(opened(plan))
     for o in plan.get("objects") or []:
         k = isinstance(o, dict) and (real.has(o.get("species") or o.get("kind")) or str(o.get("kind")).lower())
         if k in LENGTH: s = o.get("scale", 1); s = float(s if isinstance(s, (int, float)) else 1); best = (k, 2 * s / LENGTH[k], o); break
     if best is None: return (p or "forest", 6.0, -18.0)                                      # plants and small things: at eye height, the place behind them
-    k, u, o = best; at = o.get("at") or [0, 0, 0]; return (p or HOME.get(k, "forest"), u, float(at[2]) - PERCH.get(k, 0) * u)
+    k, u, o = best; at = o.get("at") or [0, 0, 0]; return (p or HOME.get(k, "forest"), u, float(at[2]) - (6 if cut else PERCH.get(k, 0)) * u)

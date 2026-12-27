@@ -181,7 +181,8 @@ def finish(png, jpg, g=None):
     Y, X = np.mgrid[0:h, 0:w]; x, y = X / w, Y / h; f = np.exp(-(((x - cx) / .55) ** 2 + ((y - cy) / .36) ** 2))[..., None]; bg = np.array(b0) + f * np.array(b1); bg = bg + (backdrop(g["back"], w, h) if g["back"] else 0); im = rgb * al + bg * (1 - al)
     lum = im.max(2, keepdims=True); sat = lum - im.min(2, keepdims=True); hot = im * np.clip((lum - .80) / .2, 0, 1) * np.clip(sat * 2.2, .12, 1); sm = Image.fromarray((np.clip(hot, 0, 1) * 255).astype("u1")).resize((w // 4, h // 4), Image.BILINEAR); k = w / 720
     for r, s in g["bloom"]: im = 1 - (1 - np.clip(im, 0, 1)) * (1 - s * np.asarray(sm.filter(ImageFilter.GaussianBlur(r * k)).resize((w, h), Image.BILINEAR)).astype("f4") / 255)
-    im *= (1 - g["vignette"] * np.clip(((x - .5) ** 2 * 1.6 + (y - .5) ** 2 * 1.5) * 1.7, 0, 1) ** 1.4)[..., None]; im += np.random.default_rng(1).normal(0, max(g["grain"], .0016), im.shape[:2])[..., None]       # a trace of noise keeps dark gradients free of steps
+    if g.get("outdoors"): q = float(im[int(.10 * h):int(.29 * h)].mean()); t = np.clip((q - .30) / .4, 0, 1) * np.clip((.46 - y) / .34, 0, 1); t = (t * t * (3 - 2 * t))[..., None]; im *= 1 - t * np.array([.58, .43, .21])          # like a polarising filter: a deeper blue sky, so the captions stand out
+    im *= (1 - (.12 if g.get("outdoors") else g["vignette"]) * np.clip(((x - .5) ** 2 * 1.6 + (y - .5) ** 2 * 1.5) * 1.7, 0, 1) ** 1.4)[..., None]; im += np.random.default_rng(1).normal(0, max(g["grain"], .0016), im.shape[:2])[..., None]       # a trace of noise keeps dark gradients free of steps
     Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype("u1")).save(jpg, quality=95, subsampling=0)
 
 

@@ -340,12 +340,18 @@ class Model:
     def __init__(self, plan, words, total):
         from plan import time_beats
         import genres; self.g = genres.pick(plan); self.plan = plan; self.notes = []; self.total = total; self.beats = time_beats([dict(b) for b in plan["beats"] if isinstance(b, dict)], words, total); self.ch = Channels(); self.fx = []; self.objs = {}; self.spins = {}; self.shakes = []; self.pulses = []; self.knocks = []; import places; self.place = places.wanted(plan, self.g)
+        dropped = set()
         for i, o in enumerate(plan.get("objects", [])):
             if not isinstance(o, dict) or not o.get("id"): self.notes.append(f"object {i} has no id"); continue
-            if self.place and str(o.get("kind")).lower() == "block": continue                 # real ground takes the place of the cut-off piece of land
+            if self.place and str(o.get("kind")).lower() == "block" and str(o["id"]) not in places.opened(plan): dropped.add(str(o["id"])); continue                 # real ground takes the place of the cut-off piece of land
             try: parts, an = maker(o.get("kind"))({"genre": self.g["name"], **o}, 7 * i + 1)
             except Exception as e: self.notes.append(f"object {o['id']}: {type(e).__name__} {e}"); continue
             if parts: self.objs[str(o["id"])] = Obj(str(o["id"]), parts, o.get("at", (0, 0, 0)), o.get("rot", (0, 0, 0)), o.get("scale", 1), an)
+        if dropped:                          # nobody asks for them any more
+            for b in self.beats:
+                for k in ("show", "hide"):
+                    q = b.get(k); q = q if isinstance(q, list) else [q] if q else []; b[k] = [x for x in q if str(x).split(".")[0] not in dropped]
+                c = b.get("camera") if isinstance(b.get("camera"), dict) else {}; q = c.get("on") or []; q = q if isinstance(q, list) else [q]; b["camera"] = {**c, "on": [x for x in q if str(x).split(".")[0] not in dropped]}
         self._visibility(plan); self._actions(); self._camera()
 
     # -------- who is on stage when
