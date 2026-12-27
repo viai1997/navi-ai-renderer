@@ -42,6 +42,7 @@ jobs:
           if [ "${{ github.event_name }}" = repository_dispatch ]; then jq '.client_payload | del(.callback, .callback_override, .cb_token)' "$GITHUB_EVENT_PATH" > ../job.json
           else jq --arg id "${{ matrix.v.id }}" '.[] | select(.video_id == $id)' ../stage3d/tests/run.json > ../job.json; fi
           python ../stage3d/prep.py ../job.json; rm -f voice.mp3 music.mp3          # the recording is fetched again in the last job, not stored
+          if jq -e --arg id "${{ matrix.v.id }}" 'has($id)' ../stage3d/ready.json > /dev/null; then echo '[]' > chunks.json; echo "pictures are ready, only captions and sound"; fi
           jq -c --arg id "${{ matrix.v.id }}" '[.[] | {id: $id, f: .}]' chunks.json > "chunks-${{ matrix.v.id }}.json"
       - uses: actions/upload-artifact@v4
         with: {name: "prep-${{ matrix.v.id }}", path: work, retention-days: 3}
@@ -59,6 +60,7 @@ jobs:
 
   scenes:
     needs: list
+    if: needs.list.outputs.chunks != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy: {fail-fast: false, max-parallel: 20, matrix: {c: "${{ fromJSON(needs.list.outputs.chunks) }}"}}
@@ -81,7 +83,8 @@ jobs:
         with: {name: "scene-${{ matrix.c.id }}-${{ strategy.job-index }}", path: "work/*.mkv", retention-days: 3}
 
   film:
-    needs: [jobs, scenes]
+    needs: [jobs, list, scenes]
+    if: ${{ !cancelled() && needs.list.result == 'success' && (needs.scenes.result == 'success' || needs.scenes.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: {fail-fast: false, matrix: {v: "${{ fromJSON(needs.jobs.outputs.list) }}"}}
@@ -93,9 +96,12 @@ jobs:
         with: {name: "prep-${{ matrix.v.id }}", path: work}
       - uses: actions/download-artifact@v4
         with: {pattern: "scene-${{ matrix.v.id }}-*", path: work/parts, merge-multiple: true}
-      - run: |
+      - env: {GH_TOKEN: "${{ github.token }}", I: "${{ matrix.v.id }}"}
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; pip install --quiet numpy pillow scipy; cd work
-          for p in parts/*.mkv; do echo "file '$p'"; done | sort > l.txt; ffmpeg -v error -f concat -safe 0 -i l.txt -c copy raw.mkv
+          R=$(jq -r --arg id "$I" '.[$id] // empty | "\(.tag) \(.file)"' ../stage3d/ready.json)          # pictures drawn earlier, kept in a release
+          if [ -n "$R" ]; then gh release download "${R% *}" -R "${{ github.repository }}" -p "${R#* }" -O raw.mkv
+          else for p in parts/*.mkv; do echo "file '$p'"; done | sort > l.txt; ffmpeg -v error -f concat -safe 0 -i l.txt -c copy raw.mkv; fi
           mkdir frames && ffmpeg -v error -i raw.mkv -q:v 2 -start_number 0 frames/%05d.jpg; ls frames | wc -l
           [ "${{ github.event_name }}" = repository_dispatch ] && python ../stage3d/prep.py audio "$GITHUB_EVENT_PATH"
           [ -f voice.mp3 ] && V="--voice voice.mp3"; [ -f music.mp3 ] && M="--music music.mp3"
