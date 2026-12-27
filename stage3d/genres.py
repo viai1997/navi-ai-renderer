@@ -28,9 +28,9 @@ GENRES = {
         bg=((.0016, .0022, .0060), (.022, .016, .052), (.70, .34)), back="stars", bloom=((3, .34), (12, .34), (44, .34)), sharpen=.35, vignette=.22, grain=0.0, filter=1.2, cam=dict(orbit=.6, push=.8), field=(.4, .5, 1),
         sound=dict(bed=("drone", 1.0), move=("whoomp", .20), swap={"swish": "whoomp", "bubbles": "glassy"}, gain=.9, low=1.0)),
     # outdoors at golden hour: warm key, green shade, out-of-focus lights behind
-    "nature": dict(size=(1080, 1920), spp=20, chunk=48, exposure=.32, world=((.05, .065, .025), (.16, .19, .09), (.85, .84, .66), .62), subsurface=1.2,
-        lights=(((-5.5, -6.5, 6.0), 3.0, 1250, (1, .82, .55)), ((6.5, 5.0, 5.0), 2.6, 1350, (1, .86, .50)), ((-7, 5, 2.5), 4, 380, (.55, .95, .60)), ((5, -8, .5), 6, 200, (.85, 1, .85))),
-        bg=((.022, .042, .024), (.250, .270, .085), (.60, .40)), back="bokeh", bloom=((3, .30), (12, .30), (36, .30)), sharpen=.3, vignette=.34, grain=.002, filter=1.2, field=(.95, .85, .3),
+    "nature": dict(size=(1080, 1920), spp=20, chunk=36, exposure=.32, world=((.05, .065, .025), (.16, .19, .09), (.85, .84, .66), .62), subsurface=1.2,
+        lights=(((-5.5, -6.5, 6.0), 3.0, 1650, (1, .86, .64)), ((6.5, 5.0, 5.0), 2.6, 1350, (1, .86, .50)), ((-7, 5, 2.5), 4, 380, (.55, .95, .60)), ((5, -8, .5), 6, 200, (.85, 1, .85))),
+        bg=((.030, .056, .028), (.400, .430, .150), (.60, .40)), back="bokeh", bloom=((3, .30), (12, .30), (36, .30)), sharpen=.3, vignette=.34, grain=.002, filter=1.2, field=(.95, .85, .3),
         sound=dict(bed=("birds", .42), move=("leaves", .24), swap={"swish": "leaves"}, gain=1.0, low=1.0)),
     # a clean lab: indigo studio, a fine floor grid, satin materials in clear colours
     "science": dict(size=(1080, 1920), spp=20, chunk=48, exposure=.25, world=((.030, .026, .062), (.085, .080, .170), (.70, .72, .98), .55), edge=dict(r=.010, color=(.9, .92, 1), metal=.25, emit=.03), line=.65,

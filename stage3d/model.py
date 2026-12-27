@@ -13,6 +13,7 @@ def mat4(at=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
 
 class Part:
     def __init__(self, name, mesh, material, color=None, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0, fill=None, hidden=False, nofit=False, dynamic=None, pose=None):
+        self.tex = self.gait = None              # a painted coat (picture, holes, roughness); its own movement (mode, seconds, stride, turns -> points)
         self.burst = self.follow = None; self.share, self.reveal = 1.0, False        # where it goes when the object explodes; the part whose turning or shaking it shares
         self.pose = pose                      # level (0..1) -> extra (move, turn, scale), for ready-made movements
         self.name, self.mesh, self.material, self.color = name, mesh, material, color
@@ -199,7 +200,12 @@ KINDS = {"block": k_block, "volcano": k_volcano, "slab": k_slab, "earth": k_eart
 def maker(kind):
     from library import LIB
     from devices import DEVICES
-    k = str(kind or "").lower().strip(); return KINDS.get(k) or LIB.get(k) or DEVICES.get(k) or generic
+    import real
+    k = str(kind or "").lower().strip()
+    if k in ("trunk", "tree trunk"): return real.trunk
+    if k in ("woodpecker skull", "woodpecker_skull"): return real.skull
+    if k == "animal" or real.has(k): return lambda o, s: real.animal(o, s) if real.has(o.get("species") or o.get("kind")) else LIB["animal"](o, s)
+    return KINDS.get(k) or LIB.get(k) or DEVICES.get(k) or generic
 
 
 # ------------------------------------------------------------------ effects
@@ -333,12 +339,19 @@ DUR = {"move": 1.0, "turn": 1.0, "scale": .8, "glow": .6, "color": .9, "fill": 1
 class Model:
     def __init__(self, plan, words, total):
         from plan import time_beats
-        import genres; self.g = genres.pick(plan); self.notes = []; self.total = total; self.beats = time_beats([dict(b) for b in plan["beats"] if isinstance(b, dict)], words, total); self.ch = Channels(); self.fx = []; self.objs = {}; self.spins = {}; self.shakes = []; self.pulses = []
+        import genres; self.g = genres.pick(plan); self.plan = plan; self.notes = []; self.total = total; self.beats = time_beats([dict(b) for b in plan["beats"] if isinstance(b, dict)], words, total); self.ch = Channels(); self.fx = []; self.objs = {}; self.spins = {}; self.shakes = []; self.pulses = []; self.knocks = []; import places; self.place = places.wanted(plan, self.g)
+        dropped = set()
         for i, o in enumerate(plan.get("objects", [])):
             if not isinstance(o, dict) or not o.get("id"): self.notes.append(f"object {i} has no id"); continue
+            if self.place and str(o.get("kind")).lower() == "block" and str(o["id"]) not in places.opened(plan): dropped.add(str(o["id"])); continue                 # real ground takes the place of the cut-off piece of land
             try: parts, an = maker(o.get("kind"))({"genre": self.g["name"], **o}, 7 * i + 1)
             except Exception as e: self.notes.append(f"object {o['id']}: {type(e).__name__} {e}"); continue
             if parts: self.objs[str(o["id"])] = Obj(str(o["id"]), parts, o.get("at", (0, 0, 0)), o.get("rot", (0, 0, 0)), o.get("scale", 1), an)
+        if dropped:                          # nobody asks for them any more
+            for b in self.beats:
+                for k in ("show", "hide"):
+                    q = b.get(k); q = q if isinstance(q, list) else [q] if q else []; b[k] = [x for x in q if str(x).split(".")[0] not in dropped]
+                c = b.get("camera") if isinstance(b.get("camera"), dict) else {}; q = c.get("on") or []; q = q if isinstance(q, list) else [q]; b["camera"] = {**c, "on": [x for x in q if str(x).split(".")[0] not in dropped]}
         self._visibility(plan); self._actions(); self._camera()
 
     # -------- who is on stage when
@@ -353,11 +366,11 @@ class Model:
             use = [x for x in use if x not in later or x in seen]         # an action brings it in on its own word
             for x in sh + use:
                 if x in self.objs and x not in seen:
-                    seen.add(x); t = b["t0"]; self.ch.add(x, "vis", t - (1 if i == 0 else 0), .75, 1.0, "back" if i else "linear")
+                    seen.add(x); t = b["t0"]; self.ch.add(x, "vis", *((t - (1 if i == 0 else .06), .02, 1.0, "linear") if self.place else (t - (1 if i == 0 else 0), .75, 1.0, "back" if i else "linear")))          # in the real world nothing grows out of thin air
                     self.shown.setdefault(x, []).append(i)
                 elif x not in self.objs: self.notes.append(f"beat {i}: unknown object {x}")
             for x in hd:
-                if x in self.objs and x not in sh: seen.discard(x); self.ch.add(x, "vis", b["t0"] - .3, .32, 0.0, "in")       # the old set is gone when the new one grows
+                if x in self.objs and x not in sh: seen.discard(x); self.ch.add(x, "vis", *((b["t0"] - .06, .02, 0.0, "linear") if self.place else (b["t0"] - .3, .32, 0.0, "in")))       # the old set is gone when the new one grows
             b["cut"] = i > 0 and not (set(seen) & self.beats[i - 1]["stage"]); b["stage"] = set(seen)
 
     def part_of(self, o, name):
@@ -418,7 +431,8 @@ class Model:
             elif k == "set": ch.add(x, "level", t, d, num(a.get("to"), 0), e)
             elif k in ("open", "close"): ch.add(o.id, "open", t, d, 1.0 if k == "open" else 0.0, "smooth")
             elif k == "explode": ch.add(o.id, "explode", t, d, num(a.get("by"), .6), e)
-            elif k == "shake": self.shakes.append((o.id, t, t + (num(a.get("secs"), 0) or 1.2), num(a.get("amount"), 1)))
+            elif k == "knock": rt = num(a.get("rate"), 2) or 2; self.knocks.append((x, t, t + num(a.get("count"), 1) / rt, vec(a.get("by", (-.4, 0, 0))), rt))
+            elif k == "shake": self.shakes.append((x if pt else o.id, t, t + (num(a.get("secs"), 0) or 1.2), num(a.get("amount"), 1)))
             elif k == "pulse": self.pulses.append((x, t, end if not a.get("secs") else t + num(a["secs"]), num(a.get("amount"), .08), num(a.get("rate"), 1.6)))
             elif k in ("show", "hide"): ch.add(x, "vis", t, .7 if k == "show" else .45, 1.0 if k == "show" else 0.0, "back" if k == "show" else "in")
             elif k not in FX: self.notes.append(f"beat {i}: unknown action {k}")
@@ -432,7 +446,17 @@ class Model:
         at = self.ch.get(o.id, "at", o.at, t); r = self.ch.get(o.id, "rot", o.rot, t); v = float(self.ch.get(o.id, "vis", 0.0, t)); s = self.ch.get(o.id, "scale", o.scale, t) * max(0, v)
         for x, a, b, am in self.shakes:
             if x == o.id and a <= t <= b: q = am * .026 * min(1, (t - a) * 4) * min(1, (b - t) * 4); at = at + q * np.array([math.sin(t * 34), math.sin(t * 27 + 1), .7 * math.sin(t * 41 + 2)]); r = r + am * 2.2 * min(1, (t - a) * 4) * min(1, (b - t) * 4) * np.array([0, .4 * math.sin(t * 29), math.sin(t * 34)])
-        return mat4(at, self._spin(o.id, r, t), s * self._pulse(o.id, t))
+        return mat4(at + self._knock(o.id, t), self._spin(o.id, r, t), s * self._pulse(o.id, t))
+
+    def _knock(self, x, t):
+        """Draw back slowly, strike fast."""
+        d = np.zeros(3)
+        for y, a, b, by, rt in self.knocks:
+            if y == x and a <= t < b: w = ((t - a) * rt) % 1; d = d + by * (math.sin(w / .7 * math.pi / 2) ** 2 if w < .7 else 1 - ((w - .7) / .3) ** 2)
+        return d
+
+    def _tremble(self, n, t):
+        return sum((am * .045 * min(1, (t - a) * 4) * min(1, max(0, (b - t) * 4)) * np.array([math.sin(t * 17), .3 * math.sin(t * 23), .6 * math.sin(t * 14 + 2)]) for y, a, b, am in self.shakes if y == n and a <= t <= b), np.zeros(3))
 
     def _swing(self, x, t):
         return sum(1.3 * am * math.sin((t - a) * S.TAU * rt) * min(1, (t - a) * 3) * min(1, (b + .3 - t) * 3) for y, a, b, am, rt in self.pulses if y == x and a <= t <= b + .3)
@@ -450,7 +474,7 @@ class Model:
         return k
 
     def part_mat(self, o, p, t, M=None):
-        M = self.obj_mat(o, t) if M is None else M; n = f"{o.id}.{p.name}"; at = self.ch.get(n, "at", p.at, t); sc = self.ch.get(n, "scale", p.scale, t); v = float(self.ch.get(n, "vis", 0.0 if p.hidden else 1.0, t))
+        M = self.obj_mat(o, t) if M is None else M; n = f"{o.id}.{p.name}"; at = self.ch.get(n, "at", p.at, t) + self._knock(n, t) + self._tremble(n, t); sc = self.ch.get(n, "scale", p.scale, t); v = float(self.ch.get(n, "vis", 0.0 if p.hidden else 1.0, t))
         extra = I4
         if p.pose: d, r, k = p.pose(float(self.ch.get(n, "level", self.ch.get(o.id, "level", 0.0, t), t))); extra = mat4(d, r, k)
         ex = float(self.ch.get(o.id, "explode", 0.0, t))

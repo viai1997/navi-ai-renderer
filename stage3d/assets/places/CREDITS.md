@@ -1,0 +1,1 @@
+Plants, rocks, bark and ground: Poly Haven (polyhaven.com) and ambientCG (ambientcg.com), CC0. Mature and young trees put together from CC0 bark and leaves in the repository shuangboxu/alpenruhe. The .exr far views are our own renders of these.
