@@ -38,7 +38,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3 > /dev/null
           pip install --quiet bpy==5.2.6 numpy pillow
       - run: |
-          cd work; [ -z "$P" ] || curl -sfo plan.json "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/$P"
+          cd work; [ -z "$P" ] || curl -sf --retry 6 --retry-all-errors --retry-delay 5 -o plan.json "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/$P"
           python -W ignore ../stage3d/blend.py plan.json words.json frames $F 1 1.0 > b.log 2>&1 || { tail -30 b.log; exit 1; }
           tail -2 b.log; A=$(printf %05d ${F% *}); ffmpeg -v error -framerate 24 -start_number ${F% *} -i frames/%05d.jpg -c:v libx264 -preset fast -crf 11 -pix_fmt yuv444p "$A.mkv"
       - uses: actions/upload-artifact@v4
